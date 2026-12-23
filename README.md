@@ -2,7 +2,7 @@
 
 面向竞赛生的 Windows 单文件 C++ IDE。桌面版使用 Scintilla 编辑代码、GCC 编译、GDB 调试，不需要建立项目。
 
-**Mini C++ Rev v1.0.4 · Windows x64** · [下载安装版或免安装版](https://github.com/SakuraEdge/MiniCpp/releases/tag/v1.0.4)。离线安装包 `MiniCpp-Rev-v1.0.4-win-x64-Setup.exe` 内置 GCC 和 GDB，可选择安装位置。安装时可选择桌面快捷方式和关联 `.cpp` 文件，并在 Windows 10/11 中确认默认应用。需要 .NET Framework 4.8 或更新版本。
+**Mini C++ Rev v1.0.5 · Windows x64** · [下载安装版或免安装版](https://github.com/SakuraEdge/MiniCpp/releases/tag/v1.0.5)。离线安装包 `MiniCpp-Rev-v1.0.5-win-x64-Setup.exe` 内置 GCC 和 GDB，可选择安装位置。安装时可选择桌面快捷方式和关联 `.cpp` 文件，并在 Windows 10/11 中确认默认应用。需要 .NET Framework 4.8 或更新版本。
 
 在「帮助 → 检查更新」可免登录查看 GitHub 上的版本和更新说明。正式版只跟踪正式发行通道。匿名 API 限流或暂时不可用时，会改读同一仓库的近期公开发布订阅。两个来源都不可用时，可以打开发布页手动查看。
 
@@ -10,7 +10,7 @@ Rev v1.0.2 起支持在更新窗口中下载、校验和自动重启更新。小
 
 「设置 → 框架与快捷指令」可修改新建文件初始代码，新增、修改、删除完整输入后按回车执行的 `/命令`。默认提供 `/main`、`/fremain`、`/solve`，模板中可选用 `${cursor}` 指定光标位置。配置保存在 `%LOCALAPPDATA%\MiniCpp\templates.xml`，恢复当前默认仅影响当前编辑项，点击保存后生效。
 
-免安装版 `MiniCpp-Rev-v1.0.4-win-x64-Portable.zip` 内置 GCC/GDB。完整解压到固定目录后运行其中的 `MiniCpp.exe`。首次启动可选择创建桌面快捷方式和注册 `.cpp` 打开方式，Windows 会要求确认默认应用。选择「暂不设置」后不再重复提示，也可从「设置 → 免安装版设置」重新打开。设置和编译缓存保存在当前用户的 `%LOCALAPPDATA%\MiniCpp`。移动解压目录后会重新提示，以便更新快捷方式和文件关联。
+免安装版 `MiniCpp-Rev-v1.0.5-win-x64-Portable.zip` 内置 GCC/GDB。完整解压到固定目录后运行其中的 `MiniCpp.exe`。首次启动可选择创建桌面快捷方式和注册 `.cpp` 打开方式，Windows 会要求确认默认应用。选择「暂不设置」后不再重复提示，也可从「设置 → 免安装版设置」重新打开。设置和编译缓存保存在当前用户的 `%LOCALAPPDATA%\MiniCpp`。移动解压目录后会重新提示，以便更新快捷方式和文件关联。
 
 免安装版请解压到完整路径只含英文字母、数字和常规半角符号的目录，例如 `D:\Tools\MiniCpp`，路径可以含空格。内置 GCC 在部分 Windows 系统的中文解压路径下会发生链接错误。请先完整解压，再运行程序。
 
