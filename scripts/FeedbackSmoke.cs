@@ -21,6 +21,47 @@ internal static class FeedbackSmoke {
     static void TypeChar(Scintilla e,char ch){SendMessage(e.Handle,0x102,(IntPtr)ch,IntPtr.Zero);}
     static int SavedPoints(string key){return (int)System.Xml.Linq.XElement.Load(Path.Combine(Environment.GetEnvironmentVariable("MINICPP_HOME"),"preferences.xml")).Attribute(key);}
     static Form Open(Type type,string[] paths){var f=(Form)Activator.CreateInstance(type,new object[]{paths});f.Opacity=0;f.ShowInTaskbar=false;f.Show();Application.DoEvents();return f;}
+    static void CheckFamilies(Type type, Form form, object prefs, Scintilla edit) {
+        const string sample="int main() { return 0; } // ABC 处理结果\r\nconst char *s=\"处 test\";\r\n";
+        edit.Text=sample;
+        edit.SetSavePoint();
+        edit.Colorize(0,edit.TextLength);
+        edit.Refresh();
+        Application.DoEvents();
+        int latin=edit.GetStyleAt(sample.IndexOf("ABC",StringComparison.Ordinal))&255;
+        int han=edit.GetStyleAt(sample.IndexOf('处'))&255;
+        Check(edit.Styles[latin].Font=="Consolas"&&edit.Styles[Style.LineNumber].Font=="Consolas","original Latin font");
+        bool hasYaHei=System.Drawing.FontFamily.Families.Any(f=>f.GetName(1033)=="Microsoft YaHei");
+        Check((!hasYaHei||edit.Styles[han].Font=="Microsoft YaHei")&&edit.Styles[han].ForeColor==edit.Styles[latin].ForeColor,
+            "mixed Chinese comment: style "+han+" font "+edit.Styles[han].Font);
+        Check((edit.GetStyleAt(sample.LastIndexOf('处'))&63)==Style.Cpp.String,"mixed string token");
+        var theme=type.Assembly.GetType("MiniCpp.Theme",true);
+        foreach(double amount in new[]{1.0,0.0}){
+            Call(form,"ApplyPalette",Activator.CreateInstance(theme,new object[]{amount}),true);
+            Check(edit.Styles[han].ForeColor==edit.Styles[latin].ForeColor&&edit.Styles[han].BackColor==edit.Styles[latin].BackColor,
+                "Chinese comment did not follow theme");
+        }
+        edit.SetSel(4,8);
+        var dialogType=type.Assembly.GetType("MiniCpp.FontSettingsDialog",true);
+        using(var dialog=(Form)Activator.CreateInstance(dialogType,F,null,new[]{prefs},null)){
+            dialog.Opacity=0;dialog.ShowInTaskbar=false;dialog.Show(form);Application.DoEvents();
+            var ui=(ComboBox)Field(dialog,"ui");var code=(ComboBox)Field(dialog,"code");
+            Check(ui.Width>120&&code.Width>120&&ui.SelectedIndex>=0&&code.Text=="Consolas","font picker layout/defaults");
+            using(var image=new System.Drawing.Bitmap(dialog.Width,dialog.Height)){
+                dialog.DrawToBitmap(image,new System.Drawing.Rectangle(System.Drawing.Point.Empty,image.Size));
+                image.Save(Path.Combine(Path.GetDirectoryName(Environment.GetEnvironmentVariable("MINICPP_HOME")),"fonts.png"));
+            }
+            ui.SelectedIndex=ui.FindStringExact("Courier New");code.SelectedIndex=0;
+            Check(edit.Styles[Style.Default].Font=="Consolas","preview changed live font before confirmation");
+            Call(dialog,"Apply",prefs);
+            dialog.Close();
+        }
+        Call(form,"ApplyMetrics");
+        Check(edit.Styles[Style.Default].Font=="Courier New"&&edit.Styles[han].Font=="Courier New"&&
+            ((ToolStrip)Field(form,"menu")).Font.Name=="Courier New","follow global font");
+        Check(edit.SelectedText=="main"&&edit.Text==sample&&!edit.Modified&&edit.Styles[Style.Cpp.Word].Bold,"font change affected code or styles");
+        Check((bool)Call(prefs,"Save"),"font choice not saved");
+    }
     static void CheckFonts(Type type,Form form,string file){
         var doc=Field(form,"current");var e=(Scintilla)Field(doc,"Edit");var prefs=Field(form,"prefs");var sizes=(int[])Field(prefs,"FontSizes");
         Check(sizes[1]==11&&e.Styles[Style.Default].Size==11,"default code size");
@@ -35,14 +76,17 @@ internal static class FeedbackSmoke {
         Check(SavedPoints("sourcePt")==14,"another window overwrote the size on exit");
         Check((bool)System.Xml.Linq.XElement.Load(Path.Combine(Environment.GetEnvironmentVariable("MINICPP_HOME"),"preferences.xml")).Attribute("largeTools"),"other window's own change lost");
         sizes[1]=18;Call(form,"ApplyMetrics");Check((bool)Call(prefs,"Save")&&SavedPoints("sourcePt")==18,"dialog size not written to disk");
+        CheckFamilies(type,form,prefs,e);
         form.Close();Application.DoEvents();
         using(var again=Open(type,new[]{file})){
             var d=Field(again,"current");var edit=(Scintilla)Field(d,"Edit");var number=(System.Drawing.Font)Field(Field(d,"Gutter"),"numberFont");
             Check(((int[])Field(Field(again,"prefs"),"FontSizes"))[1]==18&&edit.Zoom==0&&edit.Styles[Style.Default].Size==18&&edit.Styles[Style.Cpp.Word].Size==18,"size reverted after reopening: "+edit.Styles[Style.Default].Size);
             Check(Math.Abs(number.SizeInPoints-18)<0.6,"line numbers did not follow the code size");
+            Check(number.Name=="Courier New"&&edit.Styles[Style.Default].Font=="Courier New"&&
+                ((ToolStrip)Field(again,"menu")).Font.Name=="Courier New","font family reverted on reopen");
             again.Close();
         }
-        Console.WriteLine("PASS: Ctrl+wheel 11 -> 14 pt saved, kept when another window exits, dialog 18 pt restored for code and line numbers after reopening.");
+        Console.WriteLine("PASS: Latin/CJK code fonts, theme, preview, global font, Ctrl+wheel and font settings after reopening.");
     }
     static void CheckUnicode(Form form,string path){
         var doc=Field(form,"current");var e=(Scintilla)Field(doc,"Edit");

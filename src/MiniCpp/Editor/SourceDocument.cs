@@ -30,6 +30,7 @@ namespace MiniCpp {
             Marker(0,MarkerSymbol.Empty,Color.Empty);Marker(1,MarkerSymbol.Empty,Color.Empty);Marker(2,MarkerSymbol.Background,Color.FromArgb(255,244,217));
             Marker(ErrorMarker,MarkerSymbol.Background,Theme.Current.ErrorLine);
             Gutter=new LineGutter(e,ToggleBreak);Surface.Controls.Add(e);Surface.Controls.Add(Gutter);
+            SetupMixedFonts();
             e.TextChanged+=(s,a)=>ClearErrorLines();
             e.MouseDwellTime=350;
             e.DwellStart+=delegate(object s,DwellEventArgs a){if(a.Position<0||VariableTip==null)return;int lo=e.WordStartPosition(a.Position,true),hi=e.WordEndPosition(a.Position,true);if(lo>=hi||a.Position>=hi)return;string val=VariableTip(e.GetTextRange(lo,hi-lo));if(!string.IsNullOrEmpty(val))e.CallTipShow(lo,val);};e.DwellEnd+=(s,a)=>e.CallTipCancel();
@@ -51,6 +52,7 @@ namespace MiniCpp {
         }
         public void ApplyDisplay(int dpi, int points) {
             if (Edit.Zoom != 0) Edit.Zoom = 0;
+            ApplyFontFamilies();
             float scaled = FontSettings.DisplayPoints(points, dpi);
             if (editorPoints != scaled) {
                 for (int i = 0; i < Edit.Styles.Count; i++) Edit.Styles[i].SizeF = scaled;
@@ -60,7 +62,7 @@ namespace MiniCpp {
             Gutter.SetMetrics(dpi, points);
         }
         static int Indent(string s){int k=0;foreach(char c in s){if(c==' ')k++;else if(c=='\t')k+=4-k%4;else break;}return k;}
-        bool IsCode(int p){int v=Edit.GetStyleAt(p);return v!=1&&v!=2&&v!=3&&v!=6&&v!=7&&v!=12&&v!=13&&v!=15&&v!=17&&v!=18&&v!=20;}
+        bool IsCode(int p){int v=Edit.GetStyleAt(p)&63;return v!=1&&v!=2&&v!=3&&v!=6&&v!=7&&v!=12&&v!=13&&v!=15&&v!=17&&v!=18&&v!=20;}
         void Marker(int n,MarkerSymbol sym,Color c){Edit.Markers[n].Symbol=sym;Edit.Markers[n].SetBackColor(c);Edit.Markers[n].SetForeColor(c);}
         public void ToggleBreak(int line){if(line<0||line>=Edit.Lines.Count)return;bool enable=(Edit.Lines[line].MarkerGet()&1)==0;if(enable)Edit.Lines[line].MarkerAdd(0);else Edit.Lines[line].MarkerDelete(0);Gutter.Invalidate();if(BreakpointChanged!=null)BreakpointChanged(line+1,enable);}
         public IEnumerable<int> Breakpoints(){for(int i=0;i<Edit.Lines.Count;i++)if((Edit.Lines[i].MarkerGet()&1)!=0)yield return i+1;}

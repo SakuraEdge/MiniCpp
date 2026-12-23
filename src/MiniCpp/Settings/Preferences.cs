@@ -10,6 +10,7 @@ namespace MiniCpp {
         public string Bin="",Standard="14";
         public bool O2,Sampling=true,OutputCollapsed,LargeTools,DarkTheme;
         public int OutputPercent=26;
+        public string UiFont=FontSettings.DefaultUi,CodeFont=FontSettings.DefaultCode;
         public readonly int[] FontSizes=(int[])FontSettings.Defaults.Clone();
         XElement baseline;
         static string FileName{get{return Path.Combine(Native.DataDir,"preferences.xml");}}
@@ -26,6 +27,9 @@ namespace MiniCpp {
             var p=new Preferences();
             try{
                 var x=Read(FileName);p.DarkTheme=Flag(x,"darkTheme");p.Bin=(string)x.Attribute("bin")??"";
+                p.UiFont=FontSettings.FirstInstalled((string)x.Attribute("uiFont"),FontSettings.DefaultUi);
+                string codeFont=(string)x.Attribute("codeFont");
+                p.CodeFont=codeFont==""?"":FontSettings.FirstInstalled(codeFont,FontSettings.DefaultCode);
                 string standard=(string)x.Attribute("standard");if(Compiler.Standards.Contains(standard))p.Standard=standard;
                 p.O2=Flag(x,"o2");p.Sampling=Flag(x,"sampling",true);p.OutputCollapsed=Flag(x,"outputCollapsed");p.LargeTools=Flag(x,"largeTools");
                 int v;if(int.TryParse((string)x.Attribute("outputPercent"),out v))p.OutputPercent=Math.Max(1,Math.Min(99,v));
@@ -36,6 +40,8 @@ namespace MiniCpp {
         }
         XElement Snapshot(){
             var x=new XElement("MiniCpp",new XAttribute("darkTheme",DarkTheme),new XAttribute("bin",Bin),new XAttribute("standard",Standard),new XAttribute("o2",O2),new XAttribute("sampling",Sampling),new XAttribute("largeTools",LargeTools),new XAttribute("outputPercent",OutputPercent),new XAttribute("outputCollapsed",OutputCollapsed));
+            x.SetAttributeValue("uiFont",UiFont);
+            x.SetAttributeValue("codeFont",CodeFont);
             for(int i=0;i<FontSizes.Length;i++)x.SetAttributeValue(FontSettings.Keys[i],FontSizes[i]);
             return x;
         }

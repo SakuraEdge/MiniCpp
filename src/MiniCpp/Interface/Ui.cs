@@ -9,8 +9,8 @@ using System.Xml.Linq;
 namespace MiniCpp {
     internal static class Ui {
         public static Color Ink{get{return Theme.Current.Ink;}}public static Color Muted{get{return Theme.Current.Muted;}}public static Color Soft{get{return Theme.Current.Soft;}}public static Color Line{get{return Theme.Current.Line;}}public static Color Accent{get{return Theme.Current.Accent;}}
-        public static readonly Font TextFont = new Font(FontSettings.UiFamily, 10F);
-        public static readonly Font Mono = new Font(FontSettings.CodeFamily, 11F);
+        public static Font TextFont { get { return FontSettings.Get(10, false); } }
+        public static Font Mono { get { return FontSettings.Get(11, true); } }
         public static readonly string Assets=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"assets"); static readonly Dictionary<string,Image> images=new Dictionary<string,Image>();
         public static Image Art(string name){Image img;if(!images.TryGetValue(name,out img)){using(var src=Image.FromFile(Path.Combine(Assets,name+".png")))img=new Bitmap(src);images.Add(name,img);}return img;}
         public static ToolStrip Strip(Color bg,bool overflow){return new ToolStrip{GripStyle=ToolStripGripStyle.Hidden,CanOverflow=overflow,BackColor=bg,ForeColor=Ink,Renderer=new FlatStrip(),Font=TextFont,ImageScalingSize=new Size(18,18),Padding=new Padding(7,2,6,2),AutoSize=false,Height=35,TabStop=true};}

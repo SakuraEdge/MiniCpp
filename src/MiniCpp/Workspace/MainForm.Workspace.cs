@@ -51,7 +51,7 @@ namespace MiniCpp {
         void SizeIconButtons(ToolStrip strip,int width,int height){foreach(ToolStripButton b in strip.Items.OfType<ToolStripButton>())if(b.DisplayStyle==ToolStripItemDisplayStyle.Image)b.Size=new Size(Px(width),Px(height));}
         void SetupWorkspace(StatusStrip foot){
             foldOutput=Ui.Button("chevron-down","收起底部面板 · Ctrl+J",ToggleOutput);foldOutput.Alignment=ToolStripItemAlignment.Right;outputTabs.Items.Add(foldOutput);
-            var fonts=Ui.Button("settings-2","设置 · 字体大小",ShowFontSettings);fonts.Alignment=ToolStripItemAlignment.Right;outputTabs.Items.Add(fonts);
+            var fonts=Ui.Button("settings-2","设置 · 字体与字号",ShowFontSettings);fonts.Alignment=ToolStripItemAlignment.Right;outputTabs.Items.Add(fonts);
             restoreOutput=new ToolStripStatusLabel{IsLink=true,DisplayStyle=ToolStripItemDisplayStyle.Image,Image=Ui.Art("chevron-down"),AccessibleName="展开底部面板",ToolTipText="展开底部面板 · Ctrl+J",Visible=false};
             var up=new Bitmap(restoreOutput.Image);up.RotateFlip(RotateFlipType.Rotate180FlipNone);restoreOutput.Image=up;foot.Disposed+=(s,e)=>up.Dispose();restoreOutput.Click+=(s,e)=>ToggleOutput();foot.Items.Add(restoreOutput);
             horizontal.FixedPanel=FixedPanel.Panel2;
@@ -124,14 +124,24 @@ namespace MiniCpp {
             foreach(var doc in docs)SizeEditor(doc);
             if(!prefs.Save())Say("字号已应用，但未能保存到本机。请检查设置目录的写入权限。");
         }
-        void ShowFontSettings(){if(!FontSettings.Edit(this,prefs.FontSizes))return;ApplyMetrics();
-            if(!prefs.Save())Error("字号已应用，但未能保存到本机。请检查设置目录的写入权限。");}
+        void ShowFontSettings() {
+            using (var dialog = new FontSettingsDialog(prefs)) {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                dialog.Apply(prefs);
+            }
+            ApplyMetrics();
+            if (!prefs.Save()) Error("字体与字号已应用，但未能保存到本机。请检查设置目录的写入权限。");
+        }
         void ApplyTextSizes() {
+            FontSettings.Use(prefs);
+            Font = Ui.TextFont;
+            if (finder != null && !finder.IsDisposed) finder.Font = Ui.TextFont;
             int[] sizes = prefs.FontSizes;
             var ui = FontSettings.Get(sizes[0], false, displayDpi);
             menu.Font = tabs.Font = tools.Font = outputTabs.Font = status.Owner.Font = ui;
             foreach (ToolStripMenuItem item in menu.Items) item.DropDown.Font = ui;
             language.DropDown.Font = ui;
+            foreach (var strip in vertical.Panel2.Controls.OfType<ToolStrip>()) strip.Font = ui;
             issues.ContextMenuStrip.Font = ui;
             log.Font = FontSettings.Get(sizes[3], true, displayDpi);
             transcript.SetFonts(ui, FontSettings.Get(sizes[4], true, displayDpi), displayDpi);
