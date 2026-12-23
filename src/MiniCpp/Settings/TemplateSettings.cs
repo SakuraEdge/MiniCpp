@@ -39,7 +39,12 @@ namespace MiniCpp {
                 using(var reader=XmlReader.Create(input,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=2*1024*1024})){
                     var root=XElement.Load(reader);
                     if(root.Name!="Templates"||root.Element("Initial")==null)throw new InvalidDataException("框架配置格式不正确。");
-                    var loaded=new TemplateSettings{Initial=root.Element("Initial").Value,baseline=settings.baseline};
+                    string initial=root.Element("Initial").Value;
+                    string legacy=SourceDocument.Template.Replace("using namespace std;\r\n","").Replace("    \r\n","    ${cursor}\r\n");
+                    string normalized=initial.Replace("\r\n","\n").Replace("\r","\n");
+                    string legacyNormalized=legacy.Replace("\r\n","\n").Replace("\r","\n");
+                    if(normalized==legacyNormalized) initial=settings.Initial;
+                    var loaded=new TemplateSettings{Initial=initial,baseline=settings.baseline};
                     foreach(var item in root.Elements("Command"))loaded.Commands.Add(new CodeTemplate{Command=(string)item.Attribute("name"),Code=item.Value});
                     loaded.Validate();return loaded;
                 }

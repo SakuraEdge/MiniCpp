@@ -28,17 +28,20 @@ internal static class FeedbackSmoke {
         edit.Colorize(0,edit.TextLength);
         edit.Refresh();
         Application.DoEvents();
-        int latin=edit.GetStyleAt(sample.IndexOf("ABC",StringComparison.Ordinal))&255;
+        int latin=edit.GetStyleAt(sample.IndexOf("main",StringComparison.Ordinal))&255;
+        int comment=edit.GetStyleAt(sample.IndexOf("ABC",StringComparison.Ordinal))&255;
         int han=edit.GetStyleAt(sample.IndexOf('处'))&255;
         Check(edit.Styles[latin].Font=="Consolas"&&edit.Styles[Style.LineNumber].Font=="Consolas","original Latin font");
+        Check(edit.Styles[comment].Font=="Microsoft YaHei"&&edit.Styles[comment].ForeColor==edit.Styles[han].ForeColor,
+            "whole // comment did not switch font");
         bool hasYaHei=System.Drawing.FontFamily.Families.Any(f=>f.GetName(1033)=="Microsoft YaHei");
-        Check((!hasYaHei||edit.Styles[han].Font=="Microsoft YaHei")&&edit.Styles[han].ForeColor==edit.Styles[latin].ForeColor,
+        Check((!hasYaHei||edit.Styles[han].Font=="Microsoft YaHei")&&edit.Styles[han].ForeColor==edit.Styles[comment].ForeColor,
             "mixed Chinese comment: style "+han+" font "+edit.Styles[han].Font);
         Check((edit.GetStyleAt(sample.LastIndexOf('处'))&63)==Style.Cpp.String,"mixed string token");
         var theme=type.Assembly.GetType("MiniCpp.Theme",true);
         foreach(double amount in new[]{1.0,0.0}){
             Call(form,"ApplyPalette",Activator.CreateInstance(theme,new object[]{amount}),true);
-            Check(edit.Styles[han].ForeColor==edit.Styles[latin].ForeColor&&edit.Styles[han].BackColor==edit.Styles[latin].BackColor,
+            Check(edit.Styles[han].ForeColor==edit.Styles[comment].ForeColor&&edit.Styles[han].BackColor==edit.Styles[comment].BackColor,
                 "Chinese comment did not follow theme");
         }
         edit.SetSel(4,8);
@@ -178,6 +181,8 @@ internal static class FeedbackSmoke {
         Call(form, "ApplyMetrics");
         Call(form, "NewDocument");
         Call(form, "NewDocument");
+        var fresh=(Scintilla)Field(Field(form,"current"),"Edit");
+        Check(fresh.Text.Contains("using namespace std;"),"default C++ frame missing using namespace std");
         Application.DoEvents();
         Check(tabs.Items.Count == 4 && tabs.Items["x"] == null, "extra close item");
         var tab = tabs.Items[0];

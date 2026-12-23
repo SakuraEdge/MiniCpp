@@ -10,7 +10,7 @@ using ScintillaNET;
 
 namespace MiniCpp {
     internal sealed partial class SourceDocument:IDisposable {
-        public const string Template="#include <iostream>\r\n\r\nint main() {\r\n    \r\n    return 0;\r\n}\r\n";
+        public const string Template="#include <iostream>\r\nusing namespace std;\r\n\r\nint main() {\r\n    \r\n    return 0;\r\n}\r\n";
         public readonly Scintilla Edit=new PairedEditor();public readonly Panel Surface=new Panel{Dock=DockStyle.Fill};public readonly LineGutter Gutter; public string FullPath, Standard="14", LogText="";public int Slot;public bool O2,BuildFailed;public DateTime LastWrite;public Encoding Encoding=Native.Utf8;public InputMode IO=InputMode.Auto;
         public RunRecord Record {get;private set;}
         public void SetRecord(RunRecord value){var old=Record;Record=value;if(old!=null&&old!=value)old.Dispose();}

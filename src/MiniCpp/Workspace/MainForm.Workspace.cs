@@ -19,12 +19,11 @@ namespace MiniCpp {
         int Px(int logical){return Math.Max(1,(int)Math.Round(logical*displayDpi/96.0));}
 
         internal static int ScreenScale(int dpi, Size pixels) {
-            // Equal Windows scaling on a 1080p and a 1440p panel still needs a small size adjustment.
+            // A high-resolution monitor at 100% still needs a readable logical UI.
+            // Never reduce the real Windows DPI: that made 2K displays look undersized.
             int shortSide = Math.Min(pixels.Width, pixels.Height);
-            double logical = shortSide * 96.0 / dpi;
-            if (Math.Abs(logical - 1080) < 48) return dpi;
-            double adjustment = Math.Max(-.08, Math.Min(.20, (logical - 1080) / 3600));
-            return (int)Math.Round(dpi * (1 + adjustment));
+            int resolutionDpi = (int)Math.Round(96.0 * shortSide / 1080.0);
+            return Math.Max(dpi, resolutionDpi);
         }
 
         void RefreshDisplay(bool force) {
