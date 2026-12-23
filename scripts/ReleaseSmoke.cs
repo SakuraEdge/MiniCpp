@@ -18,6 +18,7 @@ using System.Xml.Linq;
 internal static class ReleaseSmoke {
     const BindingFlags Flags=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.Instance;
     static Assembly assembly;
+    static string productVersion;
     static object Invoke(Type type,object instance,string method,params object[] args){
         try{return type.GetMethod(method,Flags).Invoke(instance,args);}catch(TargetInvocationException ex){throw ex.InnerException;}
     }
@@ -72,7 +73,8 @@ internal static class ReleaseSmoke {
     }
 
     static void UpdateLayout(string run){
-        var latest=Call("ReleaseVersion","Parse","v1.0.3");Set(latest,"Notes","框架与快捷指令\r\n\r\n可编辑初始代码、新增快捷指令。\r\n下载更新后自动重启，并重新打开已保存源码。");
+        var current=assembly.GetName().Version;
+        var latest=Call("ReleaseVersion","Parse","v"+new Version(current.Major,current.Minor,current.Build+1));Set(latest,"Notes","框架与快捷指令\r\n\r\n可编辑初始代码、新增快捷指令。\r\n下载更新后自动重启，并重新打开已保存源码。");
         using(var dialog=(Form)Activator.CreateInstance(assembly.GetType("MiniCpp.UpdateDialog"),true)){
             Set(dialog,"checking",true);dialog.Show();Invoke(dialog.GetType(),dialog,"ShowRelease",latest);Capture(dialog,run,"update");
             dialog.ClientSize=new Size(510,370);dialog.PerformLayout();
@@ -96,7 +98,7 @@ internal static class ReleaseSmoke {
     static void Download(string zip,string descriptor){
         var handler=new DownloadHandler{Zip=File.ReadAllBytes(zip),Descriptor=File.ReadAllBytes(descriptor)};
         using(var client=new HttpClient(handler)){
-            var version=Call("ReleaseVersion","Parse","v1.0.2");
+            var version=Call("ReleaseVersion","Parse","v"+productVersion);
             var task=(Task)Call("UpdateDownload","PrepareWithClientAsync",version,null,CancellationToken.None,client);task.GetAwaiter().GetResult();
             Need(task.GetType().GetProperty("Result").GetValue(task,null)!=null,"download did not prepare update");
             handler.Corrupt=true;
@@ -108,17 +110,17 @@ internal static class ReleaseSmoke {
 
     static void Transaction(string run,string zip){
         string stage=Path.Combine(run,"stage"),target=Path.Combine(run,"target");
-        Call("UpdatePackage","Extract",zip,stage,"1.0.2");CopyFiles(stage,target);
+        Call("UpdatePackage","Extract",zip,stage,productVersion);CopyFiles(stage,target);
         File.WriteAllText(Path.Combine(target,"keep.cpp"),"user source");File.WriteAllText(Path.Combine(target,"portable.mode"),"");
         string exe=Path.Combine(target,"MiniCpp.exe"),license=Path.Combine(target,"LICENSE");
         File.WriteAllText(license,"old license");string old=Hash(license);
-        using(var locked=new FileStream(exe,FileMode.Open,FileAccess.Read,FileShare.Read))ExpectFailure(()=>Call("UpdateTransaction","Apply",stage,target,"1.0.2"),"locked executable");
+        using(var locked=new FileStream(exe,FileMode.Open,FileAccess.Read,FileShare.Read))ExpectFailure(()=>Call("UpdateTransaction","Apply",stage,target,productVersion),"locked executable");
         Need(Hash(license)==old,"failed preflight changed files");
         File.Delete(license);Directory.CreateDirectory(license);string oldReadme="old readme";File.WriteAllText(Path.Combine(target,"README.md"),oldReadme);
-        ExpectFailure(()=>Call("UpdateTransaction","Apply",stage,target,"1.0.2"),"mid-update directory conflict");
+        ExpectFailure(()=>Call("UpdateTransaction","Apply",stage,target,productVersion),"mid-update directory conflict");
         Need(File.ReadAllText(Path.Combine(target,"README.md"))==oldReadme,"rollback lost original README");
         Directory.Delete(license);File.WriteAllText(license,"old license");
-        Call("UpdateTransaction","Apply",stage,target,"1.0.2");
+        Call("UpdateTransaction","Apply",stage,target,productVersion);
         Need(Hash(exe)==Hash(Path.Combine(stage,"MiniCpp.exe")),"updated executable mismatch");
         Need(File.ReadAllText(Path.Combine(target,"keep.cpp"))=="user source"&&File.Exists(Path.Combine(target,"portable.mode")),"source or portable marker changed");
         Need(!File.Exists(Path.Combine(target,".minicpp-update.xml")),"successful update left recovery journal");
@@ -129,18 +131,18 @@ internal static class ReleaseSmoke {
         Call("UpdateTransaction","Recover",target);Need(Hash(license)==good,"interrupted transaction was not restored");
         string bad=Path.Combine(run,"bad.zip");
         using(var archive=ZipFile.Open(bad,ZipArchiveMode.Create)){archive.CreateEntry("../outside.exe");}
-        ExpectFailure(()=>Call("UpdatePackage","Extract",bad,Path.Combine(run,"reject"),"1.0.2"),"ZIP traversal");
+        ExpectFailure(()=>Call("UpdatePackage","Extract",bad,Path.Combine(run,"reject"),productVersion),"ZIP traversal");
         Console.WriteLine("PASS: update apply, locks, partial-failure rollback, interrupted recovery, source/portable preservation and traversal rejection.");
     }
 
     static void UpdateHost(string run,string zip){
         string app=Path.Combine(run,"host-target"),stage=Path.Combine(run,"host-stage"),work=Path.Combine(run,"host-work");
-        Directory.CreateDirectory(work);Call("UpdatePackage","Extract",zip,stage,"1.0.2");CopyFiles(stage,app);
+        Directory.CreateDirectory(work);Call("UpdatePackage","Extract",zip,stage,productVersion);CopyFiles(stage,app);
         File.WriteAllText(Path.Combine(app,"LICENSE"),"old license");
         string source=Path.Combine(run,"reopen.cpp");File.WriteAllText(source,"int main() {}\n");
         File.Copy(Path.Combine(app,"MiniCpp.Updater.exe"),Path.Combine(work,"MiniCpp.Updater.exe"));File.Copy(zip,Path.Combine(work,"update.zip"));
         string request=Path.Combine(work,"request.xml");
-        new XElement("Update",new XAttribute("target",app),new XAttribute("pid",int.MaxValue),new XAttribute("started",0),new XAttribute("version","1.0.2"),new XAttribute("sha256",Hash(zip)),new XElement("Source",source)).Save(request);
+        new XElement("Update",new XAttribute("target",app),new XAttribute("pid",int.MaxValue),new XAttribute("started",0),new XAttribute("version",productVersion),new XAttribute("sha256",Hash(zip)),new XElement("Source",source)).Save(request);
         var info=new ProcessStartInfo(Path.Combine(work,"MiniCpp.Updater.exe"),"\""+request+"\""){UseShellExecute=false,CreateNoWindow=true};
         using(var helper=Process.Start(info)){if(!helper.WaitForExit(30000)){helper.Kill();throw new Exception("Update helper timed out");}Need(helper.ExitCode==0,"update host failed");}
         Process editor=null;var timer=Stopwatch.StartNew();
@@ -164,6 +166,8 @@ internal static class ReleaseSmoke {
         string run=Path.GetFullPath(args[0]);Directory.CreateDirectory(run);Environment.SetEnvironmentVariable("MINICPP_HOME",Path.Combine(run,"profile"));
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
         assembly=Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"MiniCpp.exe"));
+        productVersion=FileVersionInfo.GetVersionInfo(assembly.Location).ProductVersion;
+        Need((string)assembly.GetType("MiniCpp.Program").GetField("ReleaseTag",Flags).GetRawConstantValue()=="v"+productVersion,"release tag and product version differ");
         Templates(run);UpdateLayout(run);Download(args[1],args[2]);Transaction(run,args[1]);UpdateHost(run,args[1]);return 0;
     }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}}
 }
