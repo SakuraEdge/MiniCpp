@@ -18,6 +18,22 @@ namespace MiniCpp {
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e){var r=e.ImageRectangle;using(var pen=new Pen(Ui.Accent,2))e.Graphics.DrawLines(pen,new[]{new Point(r.Left+r.Width/5,r.Top+r.Height/2),new Point(r.Left+r.Width*2/5,r.Top+r.Height*3/4),new Point(r.Left+r.Width*4/5,r.Top+r.Height/4)});}
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){using(var pen=new Pen(Ui.Line)){if(e.Vertical)e.Graphics.DrawLine(pen,e.Item.Width/2,4,e.Item.Width/2,e.Item.Height-4);else e.Graphics.DrawLine(pen,4,e.Item.Height/2,e.Item.Width-4,e.Item.Height/2);}}
         protected override void OnRenderImageMargin(ToolStripRenderEventArgs e){using(var b=new SolidBrush(Theme.Current.Soft))e.Graphics.FillRectangle(b,e.AffectedBounds);}
-        protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e){float t=(float)Theme.Current.Amount;if(t<=0||e.Image==null||e.Item.Tag is SourceDocument){base.OnRenderItemImage(e);return;}float k=1-1.82f*t;var m=new System.Drawing.Imaging.ColorMatrix();m.Matrix00=m.Matrix11=m.Matrix22=k;m.Matrix40=m.Matrix41=m.Matrix42=.99f*t;using(var a=new System.Drawing.Imaging.ImageAttributes()){a.SetColorMatrix(m);e.Graphics.DrawImage(e.Image,e.ImageRectangle,0,0,e.Image.Width,e.Image.Height,GraphicsUnit.Pixel,a);}}
+        protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e) {
+            if (Theme.Current.Amount <= 0 || e.Image == null || e.Item.Tag is SourceDocument) {
+                base.OnRenderItemImage(e);
+                return;
+            }
+            DrawIcon(e.Graphics, e.Image, e.ImageRectangle);
+        }
+        internal static void DrawIcon(Graphics graphics, Image icon, Rectangle bounds) {
+            float amount = (float)Theme.Current.Amount;
+            var matrix = new System.Drawing.Imaging.ColorMatrix();
+            matrix.Matrix00 = matrix.Matrix11 = matrix.Matrix22 = 1 - 1.82f * amount;
+            matrix.Matrix40 = matrix.Matrix41 = matrix.Matrix42 = .99f * amount;
+            using (var attributes = new System.Drawing.Imaging.ImageAttributes()) {
+                attributes.SetColorMatrix(matrix);
+                graphics.DrawImage(icon, bounds, 0, 0, icon.Width, icon.Height, GraphicsUnit.Pixel, attributes);
+            }
+        }
     }
 }

@@ -65,8 +65,8 @@ namespace MiniCpp {
             if(key==(Keys.Control|Keys.A)){text.SelectAll();return true;}return false;
         }
         public void SetFonts(Font ui,Font mono,int dpi){header.Font=ui;text.Font=mono;
-            header.Height=Math.Max(ui.Height+8*dpi/96,27*dpi/96);}
-        public int MinimumReadableHeight {get{return header.Height+text.Font.Height+SystemInformation.HorizontalScrollBarHeight+6;}}
+            header.Height=Math.Max(TextRenderer.MeasureText("输入",ui).Height+8*dpi/96,27*dpi/96);}
+        public int MinimumReadableHeight {get{return header.Height+TextRenderer.MeasureText("输出",text.Font).Height+SystemInformation.HorizontalScrollBarHeight+6;}}
         public void ApplyPalette(Theme p){BackColor=text.BackColor=p.Paper;text.ForeColor=title.ForeColor=p.Ink;
             header.BackColor=p.Paper;header.ForeColor=p.Ink;count.ForeColor=p.Muted;channel.ForeColor=fold.ForeColor=p.Accent;
             channel.DropDown.BackColor=p.Soft;channel.DropDown.ForeColor=p.Ink;header.Invalidate();}

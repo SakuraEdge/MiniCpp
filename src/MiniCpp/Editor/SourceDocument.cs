@@ -18,7 +18,7 @@ namespace MiniCpp {
         public event Action Changed,CursorChanged;public event Action<int,bool> BreakpointChanged;public Func<string,string> VariableTip;
         public string Name {get{return FullPath==null?"未命名"+Slot:Path.GetFileName(FullPath);}}
         public SourceDocument(string text,int slot){Slot=slot;var e=Edit;e.Dock=DockStyle.Fill;e.BorderStyle=BorderStyle.None;e.Lexer=Lexer.Cpp;e.UseTabs=false;e.TabWidth=4;e.IndentWidth=4;e.IndentationGuides=IndentView.LookBoth;
-            e.StyleResetDefault();e.Styles[Style.Default].Font="Consolas";e.Styles[Style.Default].Size=11;e.Styles[Style.Default].ForeColor=Color.FromArgb(37,37,37);e.Styles[Style.Default].BackColor=Color.White;e.StyleClearAll();
+            e.StyleResetDefault();e.Styles[Style.Default].Font=FontSettings.CodeFamily;e.Styles[Style.Default].Size=11;e.Styles[Style.Default].ForeColor=Color.FromArgb(37,37,37);e.Styles[Style.Default].BackColor=Color.White;e.StyleClearAll();
             foreach(int i in new[]{Style.Cpp.Comment,Style.Cpp.CommentDoc,Style.Cpp.CommentLine,Style.Cpp.CommentLineDoc})e.Styles[i].ForeColor=Color.FromArgb(102,110,105);
             e.Styles[Style.Cpp.Word].ForeColor=Color.FromArgb(30,30,30);e.Styles[Style.Cpp.Word].Bold=true;e.Styles[Style.Cpp.Word2].ForeColor=e.Styles[Style.Default].ForeColor;
             e.Styles[Style.Cpp.Preprocessor].ForeColor=Color.FromArgb(18,112,46);e.Styles[Style.Cpp.Operator].ForeColor=Color.FromArgb(192,45,48);
@@ -35,9 +35,9 @@ namespace MiniCpp {
             e.DwellStart+=delegate(object s,DwellEventArgs a){if(a.Position<0||VariableTip==null)return;int lo=e.WordStartPosition(a.Position,true),hi=e.WordEndPosition(a.Position,true);if(lo>=hi||a.Position>=hi)return;string val=VariableTip(e.GetTextRange(lo,hi-lo));if(!string.IsNullOrEmpty(val))e.CallTipShow(lo,val);};e.DwellEnd+=(s,a)=>e.CallTipCancel();
             e.EolMode=text.Contains("\r\n")?Eol.CrLf:text.Contains("\n")?Eol.Lf:Eol.CrLf;e.Text=text;e.EmptyUndoBuffer();e.SetSavePoint();if(slot>0)e.GotoPosition(e.Lines[Math.Min(3,e.Lines.Count-1)].EndPosition);
             e.SavePointLeft+=(s,a)=>{if(Changed!=null)Changed();};e.SavePointReached+=(s,a)=>{if(Changed!=null)Changed();};e.UpdateUI+=(s,a)=>{if(CursorChanged!=null)CursorChanged();};
-            e.InsertCheck+=delegate(object s,InsertCheckEventArgs a){if(a.Text!="\n"&&a.Text!="\r"&&a.Text!="\r\n")return;int n=e.LineFromPosition(a.Position),lo=e.Lines[n].Position;string left=e.GetTextRange(lo,a.Position-lo);int spaces=Indent(left);if(left.TrimEnd().EndsWith("{")&&IsCode(Math.Max(lo,a.Position-1)))spaces+=4;a.Text+=new string(' ',Math.Min(2048,spaces));};
+            e.InsertCheck+=delegate(object s,InsertCheckEventArgs a){if(formatting||a.Text!="\n"&&a.Text!="\r"&&a.Text!="\r\n")return;int n=e.LineFromPosition(a.Position),lo=e.Lines[n].Position;string left=e.GetTextRange(lo,a.Position-lo);int spaces=Indent(left);if(left.TrimEnd().EndsWith("{")&&IsCode(Math.Max(lo,a.Position-1)))spaces+=4;a.Text+=new string(' ',Math.Min(2048,spaces));};
         }
-        int editorPoints=-1;
+        float editorPoints = -1;
         internal const int ErrorMarker=3;
         bool hasErrorLines;
         public void ClearErrorLines(){if(!hasErrorLines)return;hasErrorLines=false;Edit.MarkerDeleteAll(ErrorMarker);Gutter.Invalidate();}
@@ -49,9 +49,16 @@ namespace MiniCpp {
                 if(n<=Edit.Lines.Count&&seen.Add(n)){Edit.Lines[n-1].MarkerAdd(ErrorMarker);hasErrorLines=true;}
             }if(hasErrorLines)Gutter.Invalidate();
         }
-        public void ApplyDisplay(int dpi,int points){if(Edit.Zoom!=0)Edit.Zoom=0;
-            if(editorPoints!=points){for(int i=0;i<Edit.Styles.Count;i++)Edit.Styles[i].Size=points;editorPoints=points;}
-            Edit.CaretWidth=Math.Max(2,Math.Min(3,(2*dpi+48)/96));Gutter.SetMetrics(dpi,points);}
+        public void ApplyDisplay(int dpi, int points) {
+            if (Edit.Zoom != 0) Edit.Zoom = 0;
+            float scaled = FontSettings.DisplayPoints(points, dpi);
+            if (editorPoints != scaled) {
+                for (int i = 0; i < Edit.Styles.Count; i++) Edit.Styles[i].SizeF = scaled;
+                editorPoints = scaled;
+            }
+            Edit.CaretWidth = Math.Max(2, Math.Min(3, (2 * dpi + 48) / 96));
+            Gutter.SetMetrics(dpi, points);
+        }
         static int Indent(string s){int k=0;foreach(char c in s){if(c==' ')k++;else if(c=='\t')k+=4-k%4;else break;}return k;}
         bool IsCode(int p){int v=Edit.GetStyleAt(p);return v!=1&&v!=2&&v!=3&&v!=6&&v!=7&&v!=12&&v!=13&&v!=15&&v!=17&&v!=18&&v!=20;}
         void Marker(int n,MarkerSymbol sym,Color c){Edit.Markers[n].Symbol=sym;Edit.Markers[n].SetBackColor(c);Edit.Markers[n].SetForeColor(c);}
@@ -59,13 +66,40 @@ namespace MiniCpp {
         public IEnumerable<int> Breakpoints(){for(int i=0;i<Edit.Lines.Count;i++)if((Edit.Lines[i].MarkerGet()&1)!=0)yield return i+1;}
         public void Location(int oneBased,int col){if(oneBased<1||oneBased>Edit.Lines.Count)return;var l=Edit.Lines[oneBased-1];l.EnsureVisible();Edit.GotoPosition(Math.Min(l.EndPosition,l.Position+Math.Max(0,col-1)));Edit.ScrollCaret();}
         public void Execution(int line){Edit.MarkerDeleteAll(1);Edit.MarkerDeleteAll(2);if(line>0&&line<=Edit.Lines.Count){Edit.Lines[line-1].MarkerAdd(1);Edit.Lines[line-1].MarkerAdd(2);Location(line,1);}}
-        public void Reindent(int mode){var e=Edit;if(e.ReadOnly)return;int a=e.SelectionStart,b=e.SelectionEnd;if(mode==1&&a==b){e.ReplaceSelection(new string(' ',4-(e.GetColumn(a)%4)));return;}
-            int first=e.LineFromPosition(a),last=e.LineFromPosition(b);if(b>a&&last>first&&e.Lines[last].Position==b)last--;bool selected=b>a;int caret=e.GetColumn(a);e.Colorize(0,-1);int depth=0;
-            e.BeginUndoAction();try{for(int n=mode==0?0:first;n<=last;n++){var line=e.Lines[n];string text=line.Text.TrimEnd('\r','\n');int delta=0;if(mode==0){for(int i=0;i<text.Length;i++){char c=text[i];if((c=='{'||c=='}')&&IsCode(line.Position+i))delta+=c=='{'?1:-1;}}
-                if(n>=first){int current=line.Indentation, closing=0;string clean=text.TrimStart();while(closing<clean.Length&&clean[closing]=='}')closing++;int wanted=mode!=0?Math.Max(0,current+4*mode):clean.Length==0||clean.StartsWith("#")?0:4*Math.Max(0,depth-closing);line.Indentation=Math.Min(wanted,2048);if(n==first)caret=Math.Max(0,caret+line.Indentation-current);}
-                depth=Math.Max(0,depth+delta);}
-                if(selected)e.SetSel(e.Lines[first].Position,last+1<e.Lines.Count?e.Lines[last+1].Position:e.Lines[last].EndPosition);else e.GotoPosition(Math.Min(e.Lines[first].EndPosition,e.Lines[first].Position+caret));
-            }finally{e.EndUndoAction();}}
+        bool formatting;
+        public void Reindent(int mode) {
+            var e = Edit;
+            if (e.ReadOnly) return;
+            int start = e.SelectionStart, end = e.SelectionEnd;
+            if (mode == 1 && start == end) {
+                e.ReplaceSelection(new string(' ', 4 - e.GetColumn(start) % 4));
+                return;
+            }
+            int first = e.LineFromPosition(start), last = e.LineFromPosition(end);
+            if (last > first && e.Lines[last].Position == end) last--;
+            int column = e.GetColumn(start);
+            formatting = true;
+            e.BeginUndoAction();
+            try {
+                if (mode == 0) {
+                    CppLayout.Format(e);
+                    return;
+                }
+                for (int n = first; n <= last; n++) {
+                    var line = e.Lines[n];
+                    int previous = line.Indentation;
+                    line.Indentation = Math.Min(2048, Math.Max(0, previous + 4 * mode));
+                    if (n == first) column = Math.Max(0, column + line.Indentation - previous);
+                }
+                if (start != end)
+                    e.SetSel(e.Lines[first].Position, last + 1 < e.Lines.Count ? e.Lines[last + 1].Position : e.TextLength);
+                else
+                    e.GotoPosition(Math.Min(e.Lines[first].EndPosition, e.Lines[first].Position + column));
+            } finally {
+                e.EndUndoAction();
+                formatting = false;
+            }
+        }
         public void Dispose(){SetRecord(null);Surface.Dispose();}
     }
 }

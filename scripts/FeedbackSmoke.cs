@@ -64,6 +64,100 @@ internal static class FeedbackSmoke {
         Call(form,"CloseDoc",doc);doc=Call(form,"OpenPath",path);Check(((Scintilla)Field(doc,"Edit")).Text==expected,"reopen");
         Console.WriteLine("PASS: DPI caret, Unicode typing, joined emoji sequence, selection, undo/redo, read-only, UTF-8 save/reopen.");
     }
+    static void CheckFormatting(Form form, object doc, Scintilla editor) {
+        const string pasted = "#include <iostream> using namespace std; int main() { for(int i=1;i<=n;i++) for(int j=1;j<=n;j++) cin>>a[i][j]; return 0;}";
+        const string expected = "#include <iostream>\r\nusing namespace std;\r\nint main() {\r\n" +
+            "    for(int i=1;i<=n;i++)\r\n        for(int j=1;j<=n;j++)\r\n            cin>>a[i][j];\r\n    return 0;\r\n}";
+        editor.EolMode = Eol.CrLf;
+        editor.Text = pasted;
+        editor.EmptyUndoBuffer();
+        editor.SelectAll();
+        editor.Focus();
+        var key = Message.Create(editor.Handle, 0x100, (IntPtr)Keys.Tab, IntPtr.Zero);
+        Check((bool)Call(form, "ProcessCmdKey", key, Keys.Control | Keys.Tab), "Ctrl+Tab was not handled");
+        Check(editor.Text == expected && editor.SelectedText == expected, "nested loops:\n" + editor.Text);
+        Call(doc, "Reindent", 0);
+        Check(editor.Text == expected, "repeated format changed code:\n" + editor.Text);
+        editor.Undo();
+        Check(editor.Text == pasted, "formatting must be one undo action");
+
+        const string prefix = "#define M(x) { x; x; }\nint main(){\n";
+        const string tail = "\n} // end";
+        const string body = "for(int i=0;i<n;i++) cin>>a[i]; cout<<\"处;{}\"; /* ; } */ return 0;";
+        editor.EolMode = Eol.Lf;
+        editor.Text = prefix + body + tail;
+        editor.SetSel(prefix.Length, prefix.Length + body.Length);
+        Call(doc, "Reindent", 0);
+        Check(editor.Text == prefix + "    for(int i=0;i<n;i++) cin>>a[i];\n    cout<<\"处;{}\"; /* ; } */\n    return 0;" + tail,
+            "single loop, following statement or partial selection:\n" + editor.Text);
+        const string protectedText = "#define M(x) do { x; } while(0)\nconst char *s=R\"(a;\n  } for(;;) )\";\nint a[]={1,2}; // end";
+        editor.Text = protectedText;
+        editor.SelectAll();
+        Call(doc, "Reindent", 0);
+        Check(editor.Text == protectedText, "macro, raw text or initializer changed:\n" + editor.Text);
+        editor.Text = "void f(){for(auto x:v){for(int j=0;j<g(x);j++)a[j]++;}for(auto y:v)  \n log(y);return;}";
+        editor.SelectAll();
+        Call(doc, "Reindent", 0);
+        Check(editor.Text == "void f() {\n    for(auto x:v) {\n        for(int j=0;j<g(x);j++)\n            a[j]++;\n    }\n    for(auto y:v) log(y);\n    return;\n}",
+            "braced outer loop or following independent loop:\n" + editor.Text);
+        editor.Text = "int f(){cout<<\"处\U0001F600;\";int a=0;int b=1;return b;}";
+        editor.SetSel(editor.Text.IndexOf("int a"), editor.Text.IndexOf("return"));
+        Call(doc, "Reindent", 0);
+        Check(editor.Text == "int f(){cout<<\"处\U0001F600;\";int a=0;\n    int b=1;return b;}", "mid-line selection changed adjacent text:\n" + editor.Text);
+        editor.SetSavePoint();
+        Console.WriteLine("PASS: Ctrl+Tab pasted include, nested/single loops, selection, protected text and single undo.");
+    }
+
+    static void CheckDisplayAndTabs(Form form) {
+        var tools = (ToolStrip)Field(form, "tools");
+        var tabs = (ToolStrip)Field(form, "tabs");
+        var doc = Field(form, "current");
+        var editor = (Scintilla)Field(doc, "Edit");
+        var gutter = (Control)Field(doc, "Gutter");
+        var saved = (int[])Field(Field(form, "prefs"), "FontSizes");
+        int preference = saved[1];
+        var scale = form.GetType().GetMethod("ScreenScale", BindingFlags.NonPublic | BindingFlags.Static);
+        int twoK = (int)scale.Invoke(null, new object[]{96, new System.Drawing.Size(2560, 1440)});
+        Check(twoK > 96, "same-DPI monitor resolution ignored");
+        Call(form, "ApplyDisplayMetrics", 96);
+        int icon = tools.ImageScalingSize.Width, line = editor.Lines[0].Height, width = gutter.Width;
+        float menu = tools.Font.SizeInPoints, code = editor.Styles[Style.Default].SizeF;
+        Call(form, "ApplyDisplayMetrics", twoK);
+        Check(tools.ImageScalingSize.Width > icon && tools.Font.SizeInPoints > menu, "resolution scaling missing");
+        Call(form, "ApplyDisplayMetrics", 144);
+        Check(editor.Lines[0].Height > line && gutter.Width > width && tools.ImageScalingSize.Width > icon,
+            "DPI change did not resize editor, line numbers or toolbar");
+        Check(Math.Abs(tools.Font.SizeInPoints / menu - 1.5) < .02 &&
+              Math.Abs(editor.Styles[Style.Default].SizeF / code - 1.5) < .02, "DPI font ratio");
+        Call(form, "ApplyDisplayMetrics", 96);
+        Check(width == gutter.Width && editor.Lines[0].Height == line && saved[1] == preference, "DPI drift");
+        Call(form, "ApplyMetrics");
+        Call(form, "NewDocument");
+        Call(form, "NewDocument");
+        Application.DoEvents();
+        Check(tabs.Items.Count == 4 && tabs.Items["x"] == null, "extra close item");
+        var tab = tabs.Items[0];
+        var bounds = tab.Bounds;
+        var middle = tabs.Items[1];
+        var title = (IntPtr)(((middle.Bounds.Top + middle.Height / 2) << 16) | (middle.Bounds.Left + middle.Width / 2));
+        SendMessage(tabs.Handle, 0x200, IntPtr.Zero, title);
+        SendMessage(tabs.Handle, 0x201, (IntPtr)1, title);
+        SendMessage(tabs.Handle, 0x202, IntPtr.Zero, title);
+        Check(Field(form, "current") == middle.Tag && middle == tabs.Items[1] && (bool)Field(middle, "hover"),
+            "selecting tab lost hover");
+        var active = middle.Tag;
+        var hit = tab.GetType().GetProperty("CloseBounds", F);
+        var close = (System.Drawing.Rectangle)hit.GetValue(tab, null);
+        var point = (IntPtr)(((bounds.Top + bounds.Height / 2) << 16) | (bounds.Left + close.Left + close.Width / 2));
+        SendMessage(tabs.Handle, 0x200, IntPtr.Zero, point);
+        Check((bool)Field(tab,"overClose") && !(bool)Field(middle,"hover") && tab.Bounds == bounds, "hover missed or moved tab");
+        SendMessage(tabs.Handle, 0x201, (IntPtr)1, point);
+        SendMessage(tabs.Handle, 0x202, IntPtr.Zero, point);
+        Application.DoEvents();
+        var docs = (IList)Field(form, "docs");
+        Check(docs.Count == 2 && !docs.Contains(doc) && Field(form, "current") == active, "inactive tab close changed focus");
+        Console.WriteLine("PASS: display scaling and return, integrated hover close on an inactive tab.");
+    }
     static void CheckEditor(Form form){
         var doc=Field(form,"current");var e=(Scintilla)Field(doc,"Edit");var gutter=(Control)Field(doc,"Gutter");
         const string code="#include <iostream>\r\nusing namespace std;\r\nint main() {\r\n    return 0;\r\n}";
@@ -90,6 +184,8 @@ internal static class FeedbackSmoke {
         Check(e.CurrentPosition==expected.IndexOf("    \r\n",StringComparison.Ordinal)+4,"solve caret: "+e.CurrentPosition);
         e.Undo();Check(e.Text==typed,"one undo should restore the command");
         e.SetSavePoint();Console.WriteLine("PASS: editor feedback and /solve Enter expansion, empty body caret, single undo.");
+        CheckFormatting(form, doc, e);
+        CheckDisplayAndTabs(form);
     }
     [STAThread] static int Main(string[] args){try{
         Environment.SetEnvironmentVariable("MINICPP_HOME",Path.Combine(args[0],"profile"));Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);

@@ -7,7 +7,8 @@ using System.Windows.Forms;
 namespace MiniCpp {
     internal sealed class OptimizationSwitch:ToolStripButton {
         public OptimizationSwitch(){Name="build-optimize";Text="O2";AccessibleName="O2 编译优化";AccessibleRole=AccessibleRole.CheckButton;DisplayStyle=ToolStripItemDisplayStyle.Text;AutoSize=false;CheckOnClick=true;}
-        protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;float unit=Owner==null?1f:Owner.DeviceDpi/96f;int w=(int)Math.Round(24*unit),h=(int)Math.Round(14*unit),gap=(int)Math.Round(5*unit);var r=new Rectangle(Width-w-gap,(Height-h)/2,w,h);
+        internal int DisplayDpi = 96;
+        protected override void OnPaint(PaintEventArgs e){var g=e.Graphics;float unit=DisplayDpi/96f;int w=(int)Math.Round(24*unit),h=(int)Math.Round(14*unit),gap=(int)Math.Round(5*unit);var r=new Rectangle(Width-w-gap,(Height-h)/2,w,h);
             if(Selected||Pressed)using(var b=new SolidBrush(Ui.Soft))g.FillRectangle(b,new Rectangle(Point.Empty,Size));
             TextRenderer.DrawText(g,Text,Font,new Rectangle(0,0,r.Left-gap,Height),Ui.Ink,TextFormatFlags.Right|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
             var old=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;using(var path=Round(r,h))using(var b=new SolidBrush(Checked?Ui.Accent:Color.FromArgb(158,163,167)))g.FillPath(b,path);

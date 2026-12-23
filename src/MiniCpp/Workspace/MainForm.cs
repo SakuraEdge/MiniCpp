@@ -57,8 +57,44 @@ namespace MiniCpp {
         void OpenChooser(){using(var d=new OpenFileDialog{Title="打开源文件",Filter="C++ 源文件|*.cpp;*.cc;*.cxx;*.h;*.hpp|所有文件|*.*",Multiselect=true})if(d.ShowDialog(this)==DialogResult.OK)foreach(var p in d.FileNames)OpenPath(p);}
         SourceDocument OpenPath(string path){try{path=Path.GetFullPath(path);var existing=docs.FirstOrDefault(d=>string.Equals(d.FullPath,path,StringComparison.OrdinalIgnoreCase));if(existing!=null){Activate(existing);return existing;}Encoding enc;string text=FileCodec.Read(path,out enc);var doc=new SourceDocument(text,0){FullPath=path,Encoding=enc,LastWrite=File.GetLastWriteTimeUtc(path)};Insert(doc);return doc;}catch(Exception ex){Error(ex.Message);return null;}}
         void Insert(SourceDocument d){d.Standard=current==null?prefs.Standard:current.Standard;d.O2=current==null?prefs.O2:current.O2;int index=current==null?docs.Count:docs.IndexOf(current)+1;docs.Insert(index,d);editors.Controls.Add(d.Surface);SizeEditor(d);d.Edit.ZoomChanged+=(s,e)=>EditorZoomChanged(d);d.Changed+=()=>{if(!closing){UpdateTab(d);if(d==current)RefreshStatus();}};d.CursorChanged+=()=>{if(d==current&&!closing)CursorStatus();};d.BreakpointChanged+=(line,on)=>Breakpoint(d,line,on);d.VariableTip=name=>VariableValue(d,name);Activate(d);}
-        void Activate(SourceDocument d){if(d==null)return;current=d;d.ApplyTheme(Theme.Current);foreach(var x in docs)x.Surface.Visible=x==d;d.Surface.BringToFront();d.Edit.Focus();sync=true;ShowStandard(d.Standard);optimize.Checked=d.O2;sync=false;DrawTabs();RefreshDoc();}
-        void DrawTabs(){tabs.SuspendLayout();var old=tabs.Items.Cast<ToolStripItem>().ToArray();tabs.Items.Clear();foreach(var i in old)i.Dispose();foreach(var doc in docs){var t=new ToolStripButton{Image=Ui.Art("cpp-file-48"),Text=TabName(doc),DisplayStyle=ToolStripItemDisplayStyle.ImageAndText,Tag=doc,Checked=doc==current,ToolTipText=doc.FullPath??doc.Name+" · 未保存",Padding=new Padding(Px(5),0,Px(4),0),Margin=Padding.Empty};t.Click+=(s,e)=>Activate(doc);t.MouseUp+=(s,e)=>{if(e.Button==MouseButtons.Middle)CloseDoc(doc);};tabs.Items.Add(t);if(doc==current)tabs.Items.Add(Ui.Button("x","关闭文件 · Ctrl+W",()=>CloseDoc(doc)));}var plus=Ui.Button("plus","新建源文件 · Ctrl+N",NewDocument);plus.Overflow=ToolStripItemOverflow.Never;tabs.Items.Add(plus);SizeIconButtons(tabs,32,28);tabs.ResumeLayout();}
+        void Activate(SourceDocument d) {
+            if (d == null) return;
+            current = d;
+            d.ApplyTheme(Theme.Current);
+            foreach (var doc in docs) doc.Surface.Visible = doc == d;
+            d.Surface.BringToFront();
+            d.Edit.Focus();
+            sync = true;
+            ShowStandard(d.Standard);
+            optimize.Checked = d.O2;
+            sync = false;
+            if (tabs.Items.Count != docs.Count + 1 ||
+                !tabs.Items.OfType<DocumentTab>().Select(tab => tab.Tag).SequenceEqual(docs))
+                DrawTabs();
+            else
+                foreach (var tab in tabs.Items.OfType<DocumentTab>()) tab.Checked = tab.Tag == d;
+            RefreshDoc();
+        }
+        void DrawTabs() {
+            tabs.SuspendLayout();
+            try {
+                var old = tabs.Items.Cast<ToolStripItem>().ToArray();
+                tabs.Items.Clear();
+                foreach (var item in old) item.Dispose();
+                foreach (var doc in docs) {
+                    var tab = new DocumentTab(doc, () => CloseDoc(doc)) {
+                        Text = TabName(doc), Checked = doc == current
+                    };
+                    tab.SetMetrics(displayDpi);
+                    tab.Click += (s, e) => Activate(doc);
+                    tabs.Items.Add(tab);
+                }
+                var plus = Ui.Button("plus", "新建源文件 · Ctrl+N", NewDocument);
+                plus.Overflow = ToolStripItemOverflow.Never;
+                tabs.Items.Add(plus);
+                SizeIconButtons(tabs, 32, 28);
+            } finally { tabs.ResumeLayout(); }
+        }
         string TabName(SourceDocument d){return d.Name.Replace("&","&&")+(d.Edit.Modified?"  •":"");}
         void UpdateTab(SourceDocument d){foreach(ToolStripItem t in tabs.Items)if(t.Tag==d)t.Text=TabName(d);}
         bool Save(SourceDocument d,bool asNew,bool forBuild){if(d==null)return false;if(d==owner){Say("请先结束当前任务");return false;}string dest=d.FullPath;bool ask=dest==null||asNew;if(!ask&&forBuild&&!d.Edit.Modified&&File.Exists(dest))return true;
@@ -67,7 +103,22 @@ namespace MiniCpp {
         bool WriteDocument(SourceDocument d,string dest){try{dest=Path.GetFullPath(dest);if(docs.Any(other=>other!=d&&string.Equals(other.FullPath,dest,StringComparison.OrdinalIgnoreCase))){Error("文件已经在另一个标签中打开。");return false;}if(dest==d.FullPath&&File.Exists(dest)&&File.GetLastWriteTimeUtc(dest)!=d.LastWrite&&MessageBox.Show(this,"文件已被其他程序修改。覆盖磁盘上的版本？","文件已更改",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return false;
                 FileCodec.Write(dest,d.Edit.Text,d.Encoding);if(!string.Equals(dest,d.FullPath,StringComparison.OrdinalIgnoreCase)){d.SetRecord(null);d.LogText="";d.Problems.Clear();d.ClearErrorLines();d.BuildFailed=false;d.BuiltSource=null;}d.FullPath=dest;d.Slot=0;d.LastWrite=File.GetLastWriteTimeUtc(dest);d.Edit.SetSavePoint();d.Status="已保存";DrawTabs();RefreshDoc();return true;}catch(Exception ex){Error("保存失败："+ex.Message);return false;}}
         bool CanClose(SourceDocument d){if(!d.Edit.Modified)return true;Activate(d);var r=MessageBox.Show(this,"保存对「"+d.Name+"」的修改？","关闭源文件",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);return r==DialogResult.No||r==DialogResult.Yes&&Save(d,false,false);}
-        void CloseDoc(SourceDocument d){if(d==null)return;if(owner==d){Say("请先停止当前任务");return;}if(!CanClose(d))return;int at=docs.IndexOf(d);docs.Remove(d);editors.Controls.Remove(d.Surface);current=null;d.Dispose();if(docs.Count==0)NewDocument();else Activate(docs[Math.Min(at,docs.Count-1)]);}
+        void CloseDoc(SourceDocument d) {
+            if (d == null) return;
+            if (owner == d) { Say("请先停止当前任务"); return; }
+            var active = current;
+            if (!CanClose(d)) {
+                if (active != current) Activate(active);
+                return;
+            }
+            int at = docs.IndexOf(d);
+            docs.RemoveAt(at);
+            editors.Controls.Remove(d.Surface);
+            current = null;
+            d.Dispose();
+            if (docs.Count == 0) NewDocument();
+            else Activate(active == d ? docs[Math.Min(at, docs.Count - 1)] : active);
+        }
         void RefreshDoc(){if(current==null)return;log.Text=current.LogText;transcript.Bind(current.Record);RenderIssues(current.Problems);views[2].Text="问题"+(current.Problems.Count>0?" ("+current.Problems.Count+")":"");RefreshStatus();}
         void RefreshStatus(){if(current==null)return;Text=current.Name+(current.Edit.Modified?" *":"")+" - Mini C++";var record=current.Record;
             status.Text=current.Status+(current.FullPath==null?"  ·  未保存":"")+(selectedView==0&&record!=null&&record.ExitCode.HasValue?"  ·  退出码 "+record.ExitCode.Value:"");

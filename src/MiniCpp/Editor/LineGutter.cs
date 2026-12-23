@@ -19,7 +19,12 @@ namespace MiniCpp {
             editor.Painted+=(s,e)=>{if(Visible&&!IsDisposed)Invalidate();};
         }
         int Px(int units){return Math.Max(1,(int)Math.Round(units*dpi/96.0));}
-        public void SetMetrics(int newDpi,int newPoints){dpi=newDpi;points=newPoints;var old=numberFont;numberFont=new Font("Consolas",Math.Max(2,points+editor.Zoom),FontStyle.Regular,GraphicsUnit.Point);if(old!=null)old.Dispose();UpdateWidth(true);}
+        public void SetMetrics(int newDpi, int newPoints) {
+            dpi = newDpi;
+            points = newPoints;
+            numberFont = FontSettings.Get(Math.Max(2, points + editor.Zoom), true, dpi);
+            UpdateWidth(true);
+        }
         void UpdateWidth(bool force){int n=editor.Lines.Count.ToString().Length;if(!force&&n==digits)return;digits=n;
             Width=editor.TextWidth(Style.LineNumber,new string('9',n))+2*Px(10);Invalidate();}
         // The native editor is the source of truth for scrolling, line height and moving markers.
@@ -37,6 +42,5 @@ namespace MiniCpp {
             });}
         protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);if(e.Button!=MouseButtons.Left)return;int selected=-1;VisibleRows((n,y,h)=>{if(e.Y>=y&&e.Y<y+h)selected=n;});if(selected>=0){editor.Focus();toggle(selected);}}
         protected override void OnMouseWheel(MouseEventArgs e){if((ModifierKeys&Keys.Control)!=0){if(e.Delta>0)editor.ZoomIn();else if(e.Delta<0)editor.ZoomOut();}else{int step=SystemInformation.MouseWheelScrollLines;editor.LineScroll(-e.Delta/120*(step<0?Math.Max(1,editor.LinesOnScreen):step),0);}}
-        protected override void Dispose(bool disposing){if(disposing&&numberFont!=null){numberFont.Dispose();numberFont=null;}base.Dispose(disposing);}
     }
 }
