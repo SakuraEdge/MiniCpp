@@ -15,7 +15,7 @@ namespace MiniCpp {
 
     internal sealed class TemplateSettings {
         internal const string Cursor="${cursor}";
-        internal string Initial;
+        internal string Initial = "";
         internal readonly List<CodeTemplate> Commands=new List<CodeTemplate>();
         internal string ReadError;
         string baseline;
@@ -23,7 +23,7 @@ namespace MiniCpp {
 
         internal static TemplateSettings Defaults(){
             const string header="#include <bits/stdc++.h>\nusing namespace std;\n";
-            var settings=new TemplateSettings{Initial=SourceDocument.Template.Replace("    \r\n","    ${cursor}\r\n")};
+            var settings=new TemplateSettings();
             settings.Commands.Add(new CodeTemplate{Command="/main",Code=header+"int main() {\n    ${cursor}return 0;\n}"});
             settings.Commands.Add(new CodeTemplate{Command="/fremain",Code=header+"int main() {\n    freopen(\".in\",\"r\",stdin);\n    freopen(\".out\",\"w\",stdout);\n    ${cursor}return 0;\n}"});
             settings.Commands.Add(new CodeTemplate{Command="/solve",Code=header+"\nvoid solve() {\n    ${cursor}\n}\n\nint main() {\n    solve();\n    return 0;\n}"});
@@ -39,12 +39,7 @@ namespace MiniCpp {
                 using(var reader=XmlReader.Create(input,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=2*1024*1024})){
                     var root=XElement.Load(reader);
                     if(root.Name!="Templates"||root.Element("Initial")==null)throw new InvalidDataException("框架配置格式不正确。");
-                    string initial=root.Element("Initial").Value;
-                    string legacy=SourceDocument.Template.Replace("using namespace std;\r\n","").Replace("    \r\n","    ${cursor}\r\n");
-                    string normalized=initial.Replace("\r\n","\n").Replace("\r","\n");
-                    string legacyNormalized=legacy.Replace("\r\n","\n").Replace("\r","\n");
-                    if(normalized==legacyNormalized) initial=settings.Initial;
-                    var loaded=new TemplateSettings{Initial=initial,baseline=settings.baseline};
+                    var loaded=new TemplateSettings{Initial=ReadInitial(root.Element("Initial")),baseline=settings.baseline};
                     foreach(var item in root.Elements("Command"))loaded.Commands.Add(new CodeTemplate{Command=(string)item.Attribute("name"),Code=item.Value});
                     loaded.Validate();return loaded;
                 }
@@ -52,6 +47,16 @@ namespace MiniCpp {
                 if(!(ex is IOException||ex is UnauthorizedAccessException||ex is XmlException||ex is ArgumentException))throw;
                 settings.ReadError="未能读取已保存框架，当前显示默认内容。"+ex.Message;return settings;
             }
+        }
+
+        static string ReadInitial(XElement initial) {
+            // Older versions saved the built-in frame even when only a shortcut was edited.
+            if (initial.Attribute("custom") != null) return initial.Value;
+            const string header = "#include <iostream>\n";
+            const string body = "\nint main() {\n    ${cursor}\n    return 0;\n}\n";
+            string text = initial.Value.Replace("\r\n", "\n").Replace('\r', '\n');
+            if (text == header + body || text == header + "using namespace std;\n" + body) return "";
+            return initial.Value;
         }
 
         internal void Validate(){
@@ -71,7 +76,9 @@ namespace MiniCpp {
                 try{
                     string latest=File.Exists(FileName)?File.ReadAllText(FileName,Native.Utf8):null;
                     if(latest!=baseline)throw new IOException("框架已在其他窗口中修改，请重新打开设置后编辑。");
-                    var root=new XElement("Templates",new XElement("Initial",Initial));
+                    var initial = new XElement("Initial", Initial);
+                    if (Initial.Length > 0) initial.SetAttributeValue("custom", true);
+                    var root=new XElement("Templates",initial);
                     foreach(var item in Commands)root.Add(new XElement("Command",new XAttribute("name",item.Command),item.Code));
                     string text=root.ToString(),temp=FileName+"."+Guid.NewGuid().ToString("N")+".tmp";
                     if(text.Length>2*1024*1024)throw new ArgumentException("框架配置总大小超过 2 MB，请缩减内容。");

@@ -182,7 +182,7 @@ internal static class FeedbackSmoke {
         Call(form, "NewDocument");
         Call(form, "NewDocument");
         var fresh=(Scintilla)Field(Field(form,"current"),"Edit");
-        Check(fresh.Text.Contains("using namespace std;"),"default C++ frame missing using namespace std");
+        Check(fresh.TextLength==0 && fresh.CurrentPosition==0,"new files should start blank");
         Application.DoEvents();
         Check(tabs.Items.Count == 4 && tabs.Items["x"] == null, "extra close item");
         var tab = tabs.Items[0];
