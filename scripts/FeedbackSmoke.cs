@@ -207,6 +207,34 @@ internal static class FeedbackSmoke {
         Check(docs.Count == 2 && !docs.Contains(doc) && Field(form, "current") == active, "inactive tab close changed focus");
         Console.WriteLine("PASS: display scaling and return, integrated hover close on an inactive tab.");
     }
+    static void CheckStruct(Scintilla e){
+        foreach(string head in new[]{"struct Point", "struct", "typedef struct Node ", "struct 节点 // 中文\r\n", "template<class T> struct D final : public Base<T>\n", "struct /* struct */ A "}){
+            e.Text=head;e.GotoPosition(e.TextLength);e.EmptyUndoBuffer();TypeChar(e,'{');
+            Check(e.Text==head+"{};"&&e.CurrentPosition==head.Length+1,"struct pair: "+e.Text);
+            TypeChar(e,'}');TypeChar(e,';');Check(e.Text==head+"{};"&&e.CurrentPosition==e.TextLength,"duplicate terminator: "+e.Text);
+            e.Undo();Check(e.Text==head,"struct single undo");
+        }
+        foreach(string head in new[]{"void f() ","if (ok) ","struct S f() ","struct S value ","struct A { void f() ","struct A;\nnamespace N ","/* struct A */ ","#define NAME struct A ","construct A "}){
+            e.Text=head;e.GotoPosition(e.TextLength);TypeChar(e,'{');Check(e.Text==head+"{}","false struct: "+e.Text);
+        }
+        const string start="struct S ";
+        foreach(string tail in new[]{"",";"," ;"," name;"}){
+            e.Text=start+tail;e.GotoPosition(start.Length);TypeChar(e,'{');
+            Check(e.Text==start+"{}"+(tail==""?";":tail),"struct existing suffix: "+e.Text);
+            SendMessage(e.Handle,0x100,(IntPtr)Keys.Back,IntPtr.Zero);TypeChar(e,'\b');
+            Check(e.Text==start+tail,"struct backspace: "+e.Text);
+        }
+        e.Text=start;e.GotoPosition(e.TextLength);e.EolMode=Eol.Lf;TypeChar(e,'{');
+        SendMessage(e.Handle,0x100,(IntPtr)Keys.Enter,IntPtr.Zero);TypeChar(e,'\r');
+        Check(e.Text==start+"{\n    \n};"&&e.CurrentPosition==start.Length+6,"struct Enter: "+e.Text);
+        e.GotoPosition(e.TextLength-2);TypeChar(e,'}');
+        SendMessage(e.Handle,0x100,(IntPtr)Keys.Enter,IntPtr.Zero);TypeChar(e,'\r');
+        Check(e.Text.EndsWith("};\n"),"Enter moved struct terminator: "+e.Text);
+        e.Text=start+"{ void f() {}\n";e.GotoPosition(e.TextLength);e.EmptyUndoBuffer();
+        TypeChar(e,'}');TypeChar(e,';');Check(e.Text.EndsWith("\n};"),"manual struct close: "+e.Text);
+        e.Undo();Check(e.Text.EndsWith("\n"),"manual close undo");
+        Console.WriteLine("PASS: struct pairs, manual close, indentation, undo, backspace and non-declarations.");
+    }
     static void CheckEditor(Form form){
         var doc=Field(form,"current");var e=(Scintilla)Field(doc,"Edit");var gutter=(Control)Field(doc,"Gutter");
         const string code="#include <iostream>\r\nusing namespace std;\r\nint main() {\r\n    return 0;\r\n}";
@@ -224,6 +252,7 @@ internal static class FeedbackSmoke {
         e.Text="";TypeChar(e,'\"');TypeChar(e,'(');TypeChar(e,'\"');Check(e.Text=="\"(\""&&e.CurrentPosition==3,"literal pairing: "+e.Text);
         e.Text="#include ";e.GotoPosition(e.TextLength);TypeChar(e,'<');Check(e.Text=="#include <>","header pair missing");
         e.Text="a ";e.GotoPosition(e.TextLength);TypeChar(e,'<');Check(e.Text=="a <","comparison wrongly paired");
+        CheckStruct(e);
         e.EolMode=Eol.CrLf;e.Text="// before\r\n\r\n// after";e.SetEmptySelection(e.Lines[1].Position);
         foreach(char ch in "/solve")TypeChar(e,ch);
         string typed=e.Text;Check(typed=="// before\r\n/solve\r\n// after","template expanded before Enter");

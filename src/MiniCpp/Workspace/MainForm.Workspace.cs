@@ -135,6 +135,7 @@ namespace MiniCpp {
             FontSettings.Use(prefs);
             Font = Ui.TextFont;
             if (finder != null && !finder.IsDisposed) finder.Font = Ui.TextFont;
+            if (handbook != null && !handbook.IsDisposed) handbook.RefreshFonts();
             int[] sizes = prefs.FontSizes;
             var ui = FontSettings.Get(sizes[0], false, displayDpi);
             menu.Font = tabs.Font = tools.Font = outputTabs.Font = status.Owner.Font = ui;
@@ -155,10 +156,10 @@ namespace MiniCpp {
         }
         static bool BuildIcon(string name){return name=="compile"||name=="run"||name=="compile-and-run"||name=="rebuild";}
         void FitToolbar(){if(!workspaceReady||fittingTools)return;fittingTools=true;
-            try{int hit=Px(prefs.LargeTools?40:36),reserve=language.Width+optimize.Width+hit+Px(58);bool narrow=tools.ClientSize.Width<13*hit+reserve;bool small=tools.ClientSize.Width<7*hit+reserve;
+            try{int hit=Px(prefs.LargeTools?40:36),reserve=language.Width+optimize.Width+hit+Px(64);bool narrow=tools.ClientSize.Width<14*hit+reserve;bool small=tools.ClientSize.Width<7*hit+reserve;
                 tools.SuspendLayout();foreach(ToolStripItem item in tools.Items){if(item is ToolStripSeparator){item.Available=!narrow;continue;}
                     if(item==language||item==optimize||item==themeButton||BuildIcon(item.Name))item.Overflow=ToolStripItemOverflow.Never;
-                    else if(narrow&&(small||item.Name!="save"&&item.Name!="folder-open"))item.Overflow=ToolStripItemOverflow.Always;
+                    else if(narrow&&(small||item.Name!="save"&&item.Name!="folder-open"&&item.Name!="book-open"))item.Overflow=ToolStripItemOverflow.Always;
                     else item.Overflow=ToolStripItemOverflow.AsNeeded;
                 }tools.ResumeLayout();
             }finally{fittingTools=false;}}

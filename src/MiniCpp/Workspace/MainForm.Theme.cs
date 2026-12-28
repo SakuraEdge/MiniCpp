@@ -51,6 +51,7 @@ namespace MiniCpp {
             foreach(var strip in vertical.Panel2.Controls.OfType<ToolStrip>())PaintStrip(strip,p.Soft);
             if(current!=null)current.ApplyTheme(p);
             if(finder!=null&&!finder.IsDisposed)Theme.Dialog(finder);
+            if(handbook!=null&&!handbook.IsDisposed)handbook.ApplyTheme(p);
             if(settled){
                 Theme.CaptionTheme(this,prefs.DarkTheme);if(finder!=null&&!finder.IsDisposed)Theme.CaptionTheme(finder,prefs.DarkTheme);
                 RecolorIssues();locals.Invalidate();

@@ -37,9 +37,10 @@ namespace MiniCpp {
             ioMenu=new ToolStripMenuItem("输入输出模式");t.DropDownItems.Add(ioMenu);foreach(InputMode mode in Enum.GetValues(typeof(InputMode))){var val=mode;var i=Item(ioMenu,mode==InputMode.Auto?"自动识别":mode==InputMode.Console?"标准输入输出":"文件输入输出",Keys.None,()=>{if(current!=null)current.IO=val;});i.Tag=mode;}ioMenu.DropDownOpening+=(s,e)=>{foreach(ToolStripMenuItem i in ioMenu.DropDownItems)i.Checked=current!=null&&current.IO==(InputMode)i.Tag;};
             var cvs=Menu("CVS");Item(cvs,"单文件模式未关联 CVS 仓库",Keys.None,delegate{}).Enabled=false;windowMenu=Menu("窗口(&W)");windowMenu.DropDownOpening+=(s,e)=>{windowMenu.DropDownItems.Clear();foreach(var d in docs){var item=Item(windowMenu,d.Name.Replace("&","&&"),Keys.None,()=>Activate(d));item.Checked=d==current;}};
             var settings=Menu("设置(&I)");Item(settings,"字体与字号…",Keys.None,ShowFontSettings);Item(settings,"框架与快捷指令…",Keys.None,()=>{using(var dialog=new TemplateSettingsDialog())dialog.ShowDialog(this);});var dark=Item(settings,"暗色主题",Keys.None,ToggleTheme);settings.DropDownOpening+=(s,e)=>dark.Checked=prefs.DarkTheme;if(PortableSetup.Enabled)Item(settings,"免安装版设置…",Keys.None,()=>PortableSetup.ShowOptions(this));
-            var h=Menu("帮助(&H)");Item(h,"检查更新…",Keys.None,CheckForUpdates);Item(h,"关于 Mini C++",Keys.None,()=>MessageBox.Show(this,"Mini C++ "+Program.DisplayVersion+"\n单文件 C++ 竞赛编辑器\n"+(bin??"尚未配置工具链"),"关于 Mini C++",MessageBoxButtons.OK,MessageBoxIcon.Information));
+            var h=Menu("帮助(&H)");Item(h,"自查手册",Keys.F1,ShowHandbook);Item(h,"检查更新…",Keys.None,CheckForUpdates);Item(h,"关于 Mini C++",Keys.None,()=>MessageBox.Show(this,"Mini C++ "+Program.DisplayVersion+"\n单文件 C++ 竞赛编辑器\n"+(bin??"尚未配置工具链"),"关于 Mini C++",MessageBoxButtons.OK,MessageBoxIcon.Information));
         }
         void MakeTools(){Action<string,string,Action> add=(im,hint,a)=>tools.Items.Add(Ui.Button(im,hint,a));Action sep=()=>tools.Items.Add(new ToolStripSeparator());add("file-plus-2","新建源文件 · Ctrl+N",NewDocument);add("folder-open","打开 · Ctrl+O",OpenChooser);add("save","保存 · Ctrl+S",()=>Save(current,false,false));sep();add("undo-2","撤销 · Ctrl+Z",()=>EditAction(x=>x.Undo()));add("redo-2","重做 · Ctrl+Y",()=>EditAction(x=>x.Redo()));add("search","查找 · Ctrl+F",()=>Find(false));add("replace","替换 · Ctrl+H",()=>Find(true));sep();add("compile","编译 · F9",()=>StartBuild(false,false,false));add("run","运行 · F10",RunOnly);add("compile-and-run","编译并运行 · F11",()=>StartBuild(true,false,false));add("rebuild","全部重新编译 · F12",()=>StartBuild(false,true,false));sep();add("bug","开始调试 / 继续 · F5",StartOrContinue);add("square","停止 · Shift+F5",Stop);
+            sep();add("book-open","自查手册 · F1",ShowHandbook);
             optimize.Alignment=ToolStripItemAlignment.Right;optimize.ToolTipText="O2 编译优化";optimize.CheckedChanged+=(s,e)=>{optimize.AccessibleDescription=optimize.Checked?"已开启":"已关闭";if(!sync&&current!=null){current.O2=optimize.Checked;prefs.O2=current.O2;prefs.Save();}};tools.Items.Add(optimize);
             language.Name="build-standard";language.DisplayStyle=ToolStripItemDisplayStyle.Text;language.AutoSize=false;language.Alignment=ToolStripItemAlignment.Right;language.AccessibleName=language.ToolTipText="C++ 语言标准";
             foreach(string st in Compiler.Standards){var it=new ToolStripMenuItem("C++"+st){Tag=st};it.Click+=(s,e)=>{if(current==null)return;current.Standard=prefs.Standard=(string)it.Tag;ShowStandard(current.Standard);prefs.Save();};language.DropDownItems.Add(it);}tools.Items.Add(language);
@@ -51,6 +52,14 @@ namespace MiniCpp {
         void View(int index){selectedView=index;var controls=new Control[]{transcript,log,issues};for(int i=0;i<3;i++){views[i].Checked=i==index;controls[i].Visible=i==index;}controls[index].BringToFront();RefreshStatus();}
         void EditAction(Action<Scintilla> a){if(current!=null){current.Edit.Focus();a(current.Edit);}}
         void Indent(int mode){if(current!=null)current.Reindent(mode);}
+        HandbookDialog handbook;
+        void ShowHandbook(){
+            if(handbook==null||handbook.IsDisposed){
+                handbook=new HandbookDialog();
+                handbook.Show(this);
+            }
+            handbook.FocusSearch();
+        }
         void Find(bool replace){if(current==null)return;if(finder!=null&&!finder.IsDisposed)finder.Close();finder=new FindDialog(()=>current,replace,current.Edit.SelectedText);Theme.Dialog(finder);finder.Show(this);Theme.CaptionTheme(finder,prefs.DarkTheme);}
         void ChooseBin(){if(owner!=null){Say("请先结束当前任务");return;}using(var f=new FolderBrowserDialog{Description="选择包含 g++.exe 和 gdb.exe 的 bin 目录",SelectedPath=bin??""})if(f.ShowDialog(this)==DialogResult.OK){var choice=f.SelectedPath;if(!File.Exists(Path.Combine(choice,"g++.exe"))){Error("该目录中没有 g++.exe。");return;}bin=prefs.Bin=choice;prefs.Save();Say("工具链："+bin);}}
         void NewDocument(){var used=new HashSet<int>(docs.Where(d=>d.FullPath==null).Select(d=>d.Slot));int n=1;while(used.Contains(n))n++;int caret;string template=TemplateSettings.Expand(TemplateSettings.Load().Initial,"\r\n",out caret);Insert(new SourceDocument(template,n));current.Edit.SetEmptySelection(caret);}

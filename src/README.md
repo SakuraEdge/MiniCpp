@@ -6,6 +6,7 @@
 | --- | --- |
 | `MiniCpp/Workspace` | 窗口、文档标签、菜单和任务调度；把构建、运行、调试结果显示到对应文档 |
 | `MiniCpp/Editor` | Scintilla 编辑行为、模板、行号、断点、查找、文档样式 |
+| `MiniCpp/Handbook` | 自查手册窗口、离线检索和用户主动触发的手册更新 |
 | `MiniCpp/Documents` | 源文件编码识别、读取和安全写回，不依赖编辑器控件 |
 | `MiniCpp/Build` | GCC 参数、产物、报错定位与中文建议 |
 | `MiniCpp/Execution` | 判断运行模式、启动命令行宿主、读取已完成的运行记录 |
@@ -15,6 +16,12 @@
 | `MiniCpp/Updates` | GitHub 发布列表、更新窗口、后台下载、包校验及更新启动 |
 | `UpdateHost`、`Shared/Update*` | 独立更新进程、程序文件清单、备份替换和失败恢复 |
 | `Shared` | 两个可执行程序共用的 Windows 进程、参数和子进程生命周期工具 |
+
+## 维护自查手册
+
+仓库内的 `handbook/handbook.xml` 是完整内容。构建时 `scripts/build.ps1` 只将 `basic="true"` 的分组嵌入程序。每个条目包含唯一的 `/指令`、标题、关键词、说明和代码示例。修改内容时递增根节点的整数 `version`，保留已有基础指令。发布时将完整文件同步到 GitHub `handbook` 分支根目录的 `handbook.xml`，不需要发布新的 IDE 版本。
+
+构建后用 `scripts/smoke.ps1 -Handbook` 离线验证；发布后用 `scripts/smoke.ps1 -LiveHandbook` 验证实际下载和离线重开。测试使用独立的 `MINICPP_HOME`。
 
 ## 线程边界
 

@@ -1,0 +1,576 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Handbook version="1">
+  <Group name="基础语法" basic="true">
+    <Entry command="/include" title="常用头文件" keywords="头文件 库 include header bits/stdc++.h 万能头">
+      <Note>按功能引入头文件。竞赛中常见的 bits/stdc++.h 是 GCC 提供的扩展，下面的标准头文件更便于跨平台使用。</Note>
+      <Code><![CDATA[#include <iostream>   // cin、cout
+#include <iomanip>    // setprecision、setw
+#include <string>     // string、getline
+#include <vector>     // 动态数组
+#include <algorithm>  // sort、min、max、lower_bound
+#include <cmath>      // sqrt、abs、pow
+#include <queue>      // queue、priority_queue
+#include <stack>      // stack
+#include <map>        // map
+#include <set>        // set
+
+int main() {
+    std::cout << "Hello, C++!\n";
+    return 0;
+}]]></Code>
+    </Entry>
+    <Entry command="/io" title="输入输出" keywords="cin cout scanf printf 读入 输出 保留小数 格式化 iostream">
+      <Note>读入两个数，输出它们的平均值，保留两位小数。关闭流同步后，不要混用 cin、cout 和 scanf、printf。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <iomanip>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    double a, b;
+    if (cin >> a >> b) {
+        cout << fixed << setprecision(2)
+             << (a + b) / 2 << '\n';
+    }
+}]]></Code>
+    </Entry>
+    <Entry command="/var" title="变量与类型" keywords="变量 常量 int long long double bool char const 类型转换 溢出">
+      <Note>局部变量先初始化。两个 int 相乘时，先用 1LL 把运算提升到 long long；仅把结果赋给 long long 不能避免中间溢出。</Note>
+      <Code><![CDATA[#include <iostream>
+using namespace std;
+
+int main() {
+    const int limit = 100000;
+    int n = 50000;
+    long long square = 1LL * n * n;
+    double ratio = static_cast<double>(n) / limit;
+    bool valid = n <= limit;
+    char grade = 'A';
+    cout << square << ' ' << ratio << '\n';
+    if (valid) cout << grade << '\n';
+}]]></Code>
+    </Entry>
+    <Entry command="/if" title="if 条件判断" keywords="分支 判断 else if 否则 条件语句 比较">
+      <Note>从上到下判断，执行第一个成立的分支。相等用 ==，赋值用 =。示例判断一个整数的正负。</Note>
+      <Code><![CDATA[#include <iostream>
+using namespace std;
+
+int main() {
+    int x;
+    if (!(cin >> x)) return 0;
+    if (x > 0) {
+        cout << "positive\n";
+    } else if (x == 0) {
+        cout << "zero\n";
+    } else {
+        cout << "negative\n";
+    }
+}]]></Code>
+    </Entry>
+    <Entry command="/switch" title="switch 多分支" keywords="case break default 选择 判断">
+      <Note>按整数、字符或枚举值选择分支。没有 break 就会继续执行后面的分支，可以利用这一点合并多个 case。</Note>
+      <Code><![CDATA[#include <iostream>
+using namespace std;
+
+int main() {
+    int day;
+    if (!(cin >> day)) return 0;
+    switch (day) {
+        case 6: case 7:
+            cout << "weekend\n";
+            break;
+        case 1: case 2: case 3: case 4: case 5:
+            cout << "weekday\n";
+            break;
+        default:
+            cout << "invalid\n";
+    }
+}]]></Code>
+    </Entry>
+    <Entry command="/for" title="for 循环" keywords="循环 枚举 遍历 计数 求和">
+      <Note>已知循环次数时，用 for 把初值、继续条件和每轮更新写在一起。示例计算 1 到 100 的和。</Note>
+      <Code><![CDATA[#include <iostream>
+using namespace std;
+
+int main() {
+    int sum = 0;
+    for (int i = 1; i <= 100; ++i) {
+        sum += i;
+    }
+    cout << sum << '\n';  // 5050
+}]]></Code>
+    </Entry>
+    <Entry command="/while" title="while 循环" keywords="循环 EOF 不定次数 读到文件结束 多组输入">
+      <Note>先判断条件，再执行循环体。while (cin &gt;&gt; x) 每轮读入一个整数，遇到文件末尾或读取失败就停止。</Note>
+      <Code><![CDATA[#include <iostream>
+using namespace std;
+
+int main() {
+    int x;
+    long long sum = 0;
+    while (cin >> x) {
+        sum += x;
+    }
+    cout << sum << '\n';
+}]]></Code>
+    </Entry>
+    <Entry command="/do-while" title="do-while 循环" keywords="dowhile do while 至少一次 循环 数位">
+      <Note>先执行一次，再判断是否继续。末尾的 while 条件后要加分号。示例统计非负整数的位数，输入 0 也得到 1。</Note>
+      <Code><![CDATA[#include <iostream>
+using namespace std;
+
+int main() {
+    unsigned int n;
+    if (!(cin >> n)) return 0;
+    int digits = 0;
+    do {
+        ++digits;
+        n /= 10;
+    } while (n != 0);
+    cout << digits << '\n';
+}]]></Code>
+    </Entry>
+    <Entry command="/array" title="数组" keywords="一维数组 二维数组 下标 初始化 遍历 越界">
+      <Note>长度为 n 的数组下标从 0 到 n − 1。用 {} 把所有元素初始化为 0。下面逐行求一个二维数组的行和。</Note>
+      <Code><![CDATA[#include <iostream>
+using namespace std;
+
+int main() {
+    int a[2][3] = {{1, 2, 3}, {4, 5, 6}};
+    int sum[2] = {};
+    for (int i = 0; i < 2; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            sum[i] += a[i][j];
+        }
+        cout << sum[i] << '\n';  // 6、15
+    }
+}]]></Code>
+    </Entry>
+    <Entry command="/struct" title="struct 结构体" keywords="结构体 成员 自定义类型 分号">
+      <Note>把相关数据放在同一个类型里。结构体定义以 }; 结束，用点号访问对象的成员。</Note>
+      <Code><![CDATA[#include <iostream>
+using namespace std;
+
+struct Point {
+    int x, y;
+};
+
+int main() {
+    Point p = {3, 4};
+    cout << p.x << ' ' << p.y << '\n';
+}]]></Code>
+    </Entry>
+  </Group>
+  <Group name="框架与模板" basic="true">
+    <Entry command="/main" title="主函数框架" keywords="main 主程序 竞赛 框架 模板 快捷指令">
+      <Note>单组数据的程序入口。Mini C++ 的默认快捷指令是 /main，单独成行后按回车展开。bits/stdc++.h 适用于 GCC。</Note>
+      <Code><![CDATA[#include <bits/stdc++.h>
+using namespace std;
+int main() {
+    return 0;
+}]]></Code>
+    </Entry>
+    <Entry command="/fremain" title="文件输入输出" keywords="freopen 文件读写 重定向 竞赛 框架 模板 快捷指令">
+      <Note>在第一次读写前重定向标准流。将 task 换成题目指定的文件名，输出文件会被覆盖。仅在题目要求文件读写时使用。</Note>
+      <Code><![CDATA[#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    if (!freopen("task.in", "r", stdin)) return 1;
+    if (!freopen("task.out", "w", stdout)) return 1;
+    int x;
+    if (cin >> x) cout << x << '\n';
+    return 0;
+}]]></Code>
+    </Entry>
+    <Entry command="/solve" title="分组解题框架" keywords="多测 多组数据 solve 函数 模板 快捷指令">
+      <Note>把一组数据的处理放进 solve。下面假设第一行是组数，每组读入两个数。单组题只需调用一次 solve()。</Note>
+      <Code><![CDATA[#include <bits/stdc++.h>
+using namespace std;
+
+void solve() {
+    int a, b;
+    if (cin >> a >> b) cout << 1LL * a + b << '\n';
+}
+
+int main() {
+    int t;
+    if (!(cin >> t)) return 0;
+    for (int i = 0; i < t; ++i) solve();
+}]]></Code>
+    </Entry>
+    <Entry command="/template" title="函数模板" keywords="泛型 template typename 类型参数 模板使用">
+      <Note>用类型参数 T 表示一类类型。这里要求两个实参类型相同，并且能用 &lt; 比较。也可以显式写出类型参数。</Note>
+      <Code><![CDATA[#include <iostream>
+using namespace std;
+
+template <typename T>
+T smaller(T a, T b) {
+    return a < b ? a : b;
+}
+
+int main() {
+    cout << smaller(3, 5) << '\n';
+    cout << smaller<double>(1.5, 2) << '\n';
+}]]></Code>
+    </Entry>
+  </Group>
+  <Group name="标准库容器">
+    <Entry command="/vector" title="vector 动态数组" keywords="STL 容器 push_back size pop_back 变长数组">
+      <Note>大小可在运行时决定。push_back 在末尾追加元素，pop_back 删除末尾元素。访问 back 或删除前先确认非空。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a(3, 0);  // 3 个 0
+    a[1] = 5;
+    a.push_back(8);
+    cout << a.size() << '\n';
+    if (!a.empty()) a.pop_back();
+    for (int x : a) cout << x << ' ';
+}]]></Code>
+    </Entry>
+    <Entry command="/string" title="string 字符串" keywords="STL getline 整行输入 子串 substr find 拼接">
+      <Note>getline 读取一整行，保留行内空格。find 找不到时返回 string::npos。substr 的第二个参数是长度，不是结束下标。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    string s;
+    if (!getline(cin, s)) return 0;
+    auto pos = s.find(':');
+    if (pos != string::npos) {
+        cout << s.substr(0, pos) << '\n';
+        cout << s.substr(pos + 1) << '\n';
+    }
+}]]></Code>
+    </Entry>
+    <Entry command="/stack" title="stack 栈" keywords="STL 先进后出 后进先出 括号匹配 LIFO">
+      <Note>栈顶是最后放入的元素。示例检查一行中圆括号是否匹配，其他字符忽略。时间 O(n)，额外空间 O(n)。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <stack>
+#include <string>
+using namespace std;
+
+int main() {
+    string s;
+    getline(cin, s);
+    stack<char> st;
+    for (char c : s) {
+        if (c == '(') st.push(c);
+        if (c == ')') {
+            if (st.empty()) {
+                cout << "NO\n";
+                return 0;
+            }
+            st.pop();
+        }
+    }
+    cout << (st.empty() ? "YES" : "NO") << '\n';
+}]]></Code>
+    </Entry>
+    <Entry command="/queue" title="queue 队列" keywords="STL FIFO 先进先出 排队 front back">
+      <Note>从队尾加入，从队首取出。pop 只删除元素，不返回值，因此先用 front 读取队首。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <queue>
+using namespace std;
+
+int main() {
+    queue<int> q;
+    q.push(3);
+    q.push(1);
+    q.push(4);
+    while (!q.empty()) {
+        cout << q.front() << ' ';  // 3 1 4
+        q.pop();
+    }
+}]]></Code>
+    </Entry>
+    <Entry command="/heap" title="priority_queue 优先队列" keywords="STL 堆 小根堆 大根堆 大顶堆 小顶堆 priority_queue">
+      <Note>默认最大值在堆顶，使用 greater 则最小值在堆顶。插入和删除耗时 O(log n)，读堆顶为 O(1)。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <queue>
+#include <vector>
+#include <functional>
+using namespace std;
+
+int main() {
+    priority_queue<int, vector<int>, greater<int>> q;
+    for (int x : {3, 1, 4}) q.push(x);
+    while (!q.empty()) {
+        cout << q.top() << ' ';  // 1 3 4
+        q.pop();
+    }
+}]]></Code>
+    </Entry>
+    <Entry command="/map" title="map 计数与映射" keywords="STL 字典 词频 统计 键值对 有序映射">
+      <Note>按键有序保存键值对。对新键使用下标会创建元素，int 初值为 0。只检查是否存在时，用 count 或 find。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <map>
+#include <string>
+using namespace std;
+
+int main() {
+    map<string, int> freq;
+    string word;
+    while (cin >> word) ++freq[word];
+    for (const auto &p : freq) {
+        cout << p.first << ' ' << p.second << '\n';
+    }
+}]]></Code>
+    </Entry>
+    <Entry command="/set" title="set 有序集合" keywords="STL 去重 查找 插入 删除 lower_bound">
+      <Note>set 按顺序存放不重复的值。用容器自身的 lower_bound 找第一个不小于目标值的元素，耗时 O(log n)。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <set>
+using namespace std;
+
+int main() {
+    set<int> s = {4, 2, 2, 8};
+    s.insert(6);
+    s.erase(4);
+    auto it = s.lower_bound(3);
+    if (it != s.end()) cout << *it << '\n';  // 6
+    for (int x : s) cout << x << ' ';       // 2 6 8
+}]]></Code>
+    </Entry>
+  </Group>
+  <Group name="常用算法">
+    <Entry command="/sort" title="sort 排序" keywords="算法 STL 自定义比较 cmp lambda 结构体 排序 升序 降序">
+      <Note>先按分数降序，再按编号升序。比较函数要满足严格弱序，不能把 &lt; 写成 &lt;=。时间 O(n log n)。</Note>
+      <Code><![CDATA[#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+struct Student {
+    int id, score;
+};
+
+int main() {
+    vector<Student> a = {{1, 85}, {3, 90}, {2, 90}};
+    sort(a.begin(), a.end(), [](Student x, Student y) {
+        if (x.score != y.score) return x.score > y.score;
+        return x.id < y.id;
+    });
+    for (auto x : a) cout << x.id << ' ';  // 2 3 1
+}]]></Code>
+    </Entry>
+    <Entry command="/binary" title="二分查找" keywords="算法 二分 lower_bound upper_bound binary_search 有序区间">
+      <Note>对升序数组，lower_bound 找首个大于等于 x 的位置，upper_bound 找首个大于 x 的位置。两者之差是出现次数。时间 O(log n)。</Note>
+      <Code><![CDATA[#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {1, 2, 2, 2, 5, 8};
+    int x = 2;
+    auto l = lower_bound(a.begin(), a.end(), x);
+    auto r = upper_bound(a.begin(), a.end(), x);
+    cout << r - l << '\n';  // 3
+    if (l != r) cout << l - a.begin() << '\n';
+}]]></Code>
+    </Entry>
+    <Entry command="/prefix" title="一维前缀和" keywords="算法 前缀和 区间求和 区间和 sum">
+      <Note>令 s[i] 为前 i 个数的和。按 1 开始编号，闭区间 [l, r] 的和是 s[r] − s[l − 1]。预处理 O(n)，每次查询 O(1)。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<int> a = {3, 1, 4, 1, 5};
+    int n = a.size();
+    vector<long long> s(n + 1, 0);
+    for (int i = 1; i <= n; ++i) {
+        s[i] = s[i - 1] + a[i - 1];
+    }
+    int l = 2, r = 4;
+    cout << s[r] - s[l - 1] << '\n';  // 6
+}]]></Code>
+    </Entry>
+    <Entry command="/diff" title="一维差分" keywords="算法 差分 区间加 区间修改 前缀和">
+      <Note>初始数组全为 0。在闭区间 [l, r] 上加 x，只需修改两个端点。所有修改结束后做一次前缀和还原。总时间 O(n + q)。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n = 5;
+    vector<long long> d(n + 2, 0);
+    auto add = [&](int l, int r, int x) {
+        d[l] += x;
+        d[r + 1] -= x;
+    };
+    add(1, 3, 2);
+    add(2, 5, 1);
+    for (int i = 1; i <= n; ++i) {
+        d[i] += d[i - 1];
+        cout << d[i] << ' ';  // 2 3 3 1 1
+    }
+}]]></Code>
+    </Entry>
+    <Entry command="/greedy" title="贪心选区间" keywords="算法 贪心 活动安排 区间调度 不相交">
+      <Note>选出尽量多的互不重叠活动，允许首尾相接。总是选最早结束的可行活动，为后续留下尽可能多的时间。时间 O(n log n)。</Note>
+      <Code><![CDATA[#include <algorithm>
+#include <iostream>
+#include <limits>
+#include <utility>
+#include <vector>
+using namespace std;
+
+int main() {
+    // 每项依次存结束时间、开始时间
+    vector<pair<int, int>> a = {{5, 1}, {3, 2}, {4, 3}};
+    sort(a.begin(), a.end());
+    int last = numeric_limits<int>::min(), ans = 0;
+    for (auto p : a) {
+        if (p.second < last) continue;
+        ++ans;
+        last = p.first;
+    }
+    cout << ans << '\n';  // 2
+}]]></Code>
+    </Entry>
+    <Entry command="/dp" title="动态规划 · 01 背包" keywords="算法 动态规划 DP 背包 knapsack 0/1背包 滚动数组">
+      <Note>每件物品最多选一次。dp[j] 表示容量不超过 j 时的最大价值。容量要倒序枚举，以免同一件物品选多次。时间 O(nW)，空间 O(W)。</Note>
+      <Code><![CDATA[#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int W = 5;
+    vector<int> weight = {2, 3, 4};
+    vector<int> value = {3, 4, 5};
+    vector<int> dp(W + 1, 0);
+    for (int i = 0; i < 3; ++i) {
+        for (int j = W; j >= weight[i]; --j) {
+            dp[j] = max(dp[j], dp[j - weight[i]] + value[i]);
+        }
+    }
+    cout << dp[W] << '\n';  // 7
+}]]></Code>
+    </Entry>
+  </Group>
+  <Group name="图与搜索">
+    <Entry command="/dfs" title="DFS 深度优先搜索" keywords="算法 图论 递归 深搜 遍历 邻接表 连通块">
+      <Note>沿一条路径深入，返回后再访问其他分支。用标记避免在环上重复访问。时间 O(n + m)。图很深时可改用显式栈，避免递归过深。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<vector<int>> g = {{1, 2}, {0, 3}, {0}, {1}};
+vector<int> seen(g.size(), 0);
+
+void dfs(int u) {
+    seen[u] = 1;
+    cout << u << ' ';
+    for (int v : g[u]) {
+        if (!seen[v]) dfs(v);
+    }
+}
+
+int main() {
+    dfs(0);  // 0 1 3 2
+}]]></Code>
+    </Entry>
+    <Entry command="/bfs" title="BFS 广度优先搜索" keywords="算法 图论 广搜 队列 最短路 无权图 邻接表">
+      <Note>在无权图中按层访问，第一次入队时记录到起点的最少边数。距离为 −1 表示不可达。时间 O(n + m)。</Note>
+      <Code><![CDATA[#include <iostream>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    vector<vector<int>> g = {{1, 2}, {0, 3}, {0}, {1}};
+    vector<int> dist(g.size(), -1);
+    queue<int> q;
+    dist[0] = 0;
+    q.push(0);
+    while (!q.empty()) {
+        int u = q.front();
+        q.pop();
+        for (int v : g[u]) {
+            if (dist[v] != -1) continue;
+            dist[v] = dist[u] + 1;
+            q.push(v);
+        }
+    }
+    cout << dist[3] << '\n';  // 2
+}]]></Code>
+    </Entry>
+    <Entry command="/dijkstra" title="Dijkstra 最短路" keywords="算法 图论 最短路径 单源最短路 堆优化 非负权">
+      <Note>适用于边权非负的图。优先取出当前距离最小的顶点，跳过堆中已过期的记录。示例用有向边，邻接表每项保存终点和边权。</Note>
+      <Code><![CDATA[#include <functional>
+#include <iostream>
+#include <queue>
+#include <utility>
+#include <vector>
+using namespace std;
+using State = pair<long long, int>;
+
+int main() {
+    vector<vector<pair<int, int>>> g(3);
+    g[0] = {{1, 5}, {2, 1}};
+    g[2] = {{1, 2}};
+    const long long INF = 1LL << 60;
+    vector<long long> d(g.size(), INF);
+    priority_queue<State, vector<State>, greater<State>> q;
+    d[0] = 0;
+    q.push({0, 0});
+    while (!q.empty()) {
+        auto cur = q.top();
+        q.pop();
+        int u = cur.second;
+        if (cur.first != d[u]) continue;
+        for (auto edge : g[u]) {
+            int v = edge.first, w = edge.second;
+            if (d[u] + w >= d[v]) continue;
+            d[v] = d[u] + w;
+            q.push({d[v], v});
+        }
+    }
+    cout << d[1] << '\n';  // 3
+}]]></Code>
+    </Entry>
+    <Entry command="/dsu" title="并查集" keywords="算法 图论 连通性 合并 路径压缩 按大小合并 union find 类模板">
+      <Note>用根节点代表一个集合。查找时压缩路径，合并时把小集合挂到大集合下。适合动态加边和连通性查询，不支持直接删边。</Note>
+      <Code><![CDATA[#include <algorithm>
+#include <iostream>
+#include <numeric>
+#include <vector>
+using namespace std;
+
+struct DSU {
+    vector<int> p, sz;
+    DSU(int n) : p(n), sz(n, 1) {
+        iota(p.begin(), p.end(), 0);
+    }
+    int find(int x) {
+        if (p[x] == x) return x;
+        return p[x] = find(p[x]);
+    }
+    void unite(int x, int y) {
+        x = find(x);
+        y = find(y);
+        if (x == y) return;
+        if (sz[x] < sz[y]) swap(x, y);
+        p[y] = x;
+        sz[x] += sz[y];
+    }
+};
+
+int main() {
+    DSU d(4);
+    d.unite(0, 1);
+    d.unite(1, 2);
+    cout << (d.find(0) == d.find(2)) << '\n';  // 1
+}]]></Code>
+    </Entry>
+  </Group>
+</Handbook>
