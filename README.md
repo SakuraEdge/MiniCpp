@@ -1,6 +1,22 @@
 # Mini C++
 
-面向竞赛生的 Windows 单文件 C++ IDE。桌面版使用 Scintilla 编辑代码、GCC 编译、GDB 调试，不需要建立项目。
+面向竞赛生的单文件 C++ IDE，不需要建立项目。仓库保留 Windows 原版，并在 [macOS/](macOS/) 提供使用 Swift、SwiftUI 和 AppKit 重写的原生 Mac 版。
+
+## macOS 快速开始
+
+目标系统为 macOS 14 或更高版本。先安装含 Swift 的 Apple 开发工具，再从仓库根目录运行：
+
+```sh
+cd macOS
+./build.sh
+open ../dist/MiniCpp.app
+```
+
+输入 `/main` 后按回车插入框架，按 `⌘R` 编译并运行。默认使用 Apple Clang，调试使用 LLDB。工具要求、标准输入、快捷键及测试方法见 [Mac 版使用说明](macOS/README.md)。
+
+## Windows 版
+
+以下为 Windows 版的使用与构建说明。该版本使用 Scintilla 编辑代码、GCC 编译、GDB 调试。
 
 **Mini C++ Rev v1.0.6 · Windows x64** · [下载安装版或免安装版](https://github.com/SakuraEdge/MiniCpp/releases/tag/v1.0.6)。离线安装包 `MiniCpp-Rev-v1.0.6-win-x64-Setup.exe` 内置 GCC 和 GDB，可选择安装位置。安装时可选择桌面快捷方式和关联 `.cpp` 文件，并在 Windows 10/11 中确认默认应用。需要 .NET Framework 4.8 或更新版本。
 

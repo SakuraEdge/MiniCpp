@@ -8,3 +8,6 @@ artifacts/
 bin/
 obj/
 .vs/
+macOS/.build/
+macOS/.swiftpm/
+.DS_Store
